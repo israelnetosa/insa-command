@@ -183,6 +183,14 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
     }).catch(() => { /* fica no rosto 2D */ });
   }
   const leg = el.querySelector('#rosto-leg'), est = el.querySelector('#rosto-estado');
+  // legenda sincronizada: mostra só o trecho que está sendo dito, em texto legível (R$, %), trocando com a voz
+  const mostrarTrecho = (i) => {
+    if (!fala?.trechos?.length || i === fala.trecho) return;
+    fala.trecho = i; const t = fala.trechos[i];
+    leg.innerHTML = `${t.titulo ? `<small class="leg-titulo">${esc3(t.titulo)}</small>` : ''}<span class="leg-frase">${esc3(t.txt)}</span>`;
+    leg.classList.remove('leg-troca'); void leg.offsetWidth; leg.classList.add('leg-troca');
+    leg.dataset.prog = `${i + 1}/${fala.trechos.length}`;
+  };
   let W = 0, H = 0, dpr = 1;
   const medir = () => {
     dpr = Math.min(dprMax, devicePixelRatio || 1);
@@ -251,11 +259,12 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
   let ultimoPonteiro = 0, olharFixo = null, pensando = false, gesto = null, pulso = 0;
 
   const ctrl = {
-    falar(texto, { audio = null, porPalavra = false } = {}) {
-      fala = { texto: String(texto || ''), audio, porPalavra, pos: 0, inicio: performance.now(), dur: Math.max(1.2, String(texto || '').length / 13.5), ultimoLimite: 0, ultimoLimiteEm: 0, ativo: true };
+    falar(texto, { audio = null, porPalavra = false, legivel = null, mede = null } = {}) {
+      fala = { texto: String(texto || ''), audio, porPalavra, pos: 0, inicio: performance.now(), dur: Math.max(1.2, String(texto || '').length / 13.5), ultimoLimite: 0, ultimoLimiteEm: 0, ativo: true,
+        trechos: trechosLegenda(legivel ?? texto, mede, String(texto || '').length), trecho: -1 };
       if (audio) { const ok = ligarAnalisador(audio); fala.analisa = ok; audio.addEventListener('loadedmetadata', () => { if (isFinite(audio.duration)) fala.dur = audio.duration; }, { once: true }); }
       pensando = false; olharFixo = null;
-      ctrl.legenda(texto); est.textContent = 'falando';
+      mostrarTrecho(0); est.textContent = 'falando';
     },
     /** voz do aparelho: início de cada palavra */
     posicao(charIndex) { if (fala) { fala.ultimoLimite = charIndex; fala.ultimoLimiteEm = performance.now(); } },
@@ -266,7 +275,8 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
       H_ = humor({ ...estado, ouvindo: on });
       if (parcial != null) leg.textContent = parcial ? '“' + parcial + '”' : 'Ouvindo, Comandante…';
     },
-    legenda(t) { leg.textContent = String(t || '').replace(/\s+/g, ' ').slice(0, 400); },
+    legenda(t) { if (fala?.ativo && fala.trechos?.length) return;   // falando: a legenda sincronizada manda
+      leg.removeAttribute('data-prog'); leg.textContent = String(t || '').replace(/^#+\s*/gm, '').replace(/\*\*/g, '').replace(/\s+/g, ' ').slice(0, 600); },
     humor(e) { estado = { ...estado, ...e }; H_ = humor(estado); },
     /** dados holográficos: até 4 cartões flutuando ao redor do rosto; somem sozinhos */
     dados(lista = [], ms = 9000) {
@@ -384,6 +394,7 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
       else if (fala.audio && isFinite(fala.audio.duration) && fala.audio.duration > 0) pos = fala.audio.currentTime / fala.audio.duration * L;
       else pos = (agora - fala.inicio) / 1000 / fala.dur * L;
       pos = Math.max(0, Math.min(L - 1, pos));
+      if (fala.trechos?.length) { const k = fala.trechos.findIndex(t => pos < t.fim); mostrarTrecho(k < 0 ? fala.trechos.length - 1 : k); }
       const i = Math.floor(pos), fr = pos - i;
       const v0 = visema(fala.texto[i]), v1 = visema(fala.texto[i + 1]);
       alvoBoca = [lerp(v0[0], v1[0], fr), lerp(v0[1], v1[1], fr), lerp(v0[2], v1[2], fr)];
@@ -449,3 +460,46 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
 /** Rosto em tela cheia, se aberto; senão o avatar do console, se estiver na tela. */
 export const rostoAberto = () => ATUAL ?? (AVATAR?.ativo ? AVATAR : null);
 export const avatarConsole = () => AVATAR;
+
+
+const esc3 = (x) => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/** Divide o texto legível em trechos curtos (frases; frases longas quebram em "·", ";" ou ","),
+ *  e mapeia cada um para o intervalo de caracteres da versão falada (mede = tamanho falado do trecho). */
+export function trechosLegenda(legivel, mede, totalFalado) {
+  const linhas = String(legivel || '').replace(/\*\*/g, '').split('\n');
+  const brutos = []; let titulo = '';
+  for (let l of linhas) {
+    l = l.trim(); if (!l) continue;
+    const h = l.match(/^#{1,4}\s*(?:\d+\.\s*)?(.+)$/);
+    if (h) { titulo = h[1].trim(); continue; }
+    l = l.replace(/^[-•]\s*/, '');
+    for (const f of frases(l)) {
+      if (f.length <= 130) { brutos.push({ txt: f, titulo }); continue; }
+      let atual = '';
+      for (const p of f.split(/(?<=[·;,])\s+/)) {
+        if ((atual + ' ' + p).trim().length > 110 && atual) { brutos.push({ txt: atual.trim(), titulo }); atual = p; } else atual = (atual + ' ' + p).trim();
+      }
+      if (atual) brutos.push({ txt: atual, titulo });
+    }
+  }
+  if (!brutos.length) return [];
+  const tam = brutos.map(b => Math.max(1, mede ? mede(b.txt) : b.txt.length));
+  const soma = tam.reduce((a, b) => a + b, 0), escala = (totalFalado || soma) / soma;
+  let acc = 0;
+  return brutos.map((b, i) => { acc += tam[i] * escala; return { ...b, fim: acc }; });
+}
+
+/** Frases sem quebrar dentro de parênteses nem em abreviações ("líq.", "R$ 5.313,58"). */
+function frases(l) {
+  const out = []; let ini = 0, prof = 0;
+  for (let i = 0; i < l.length; i++) {
+    const c = l[i];
+    if (c === '(') prof++; else if (c === ')') prof = Math.max(0, prof - 1);
+    else if (prof === 0 && /[.!?]/.test(c) && l[i + 1] === ' ' && /[A-ZÀ-Ú0-9"(]/.test(l[i + 2] || '') && !/\b\p{L}{1,3}$/u.test(l.slice(ini, i))) {
+      out.push(l.slice(ini, i + 1).trim()); ini = i + 2;
+    }
+  }
+  const resto = l.slice(ini).trim(); if (resto) out.push(resto);
+  return out;
+}
