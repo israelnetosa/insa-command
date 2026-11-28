@@ -16,6 +16,11 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.12 · Legenda sincronizada com a voz
+
+- Enquanto o Manuel fala, a legenda mostra só o trecho que está sendo dito, em texto legível (R$ 5.313,58, 7,3%, não "5.313 reais e 58 centavos"), trocando suavemente com a voz. Funciona com a voz Gemini (tempo do áudio), a do navegador e a nativa do Android (marcas de palavra).
+- Frases longas quebram em pedaços de até ~2 linhas, sem cortar dentro de parênteses nem em abreviações; o título da seção do relatório aparece acima ("Status do Núcleo") e um contador discreto mostra o progresso (3/12). Sem o texto inteiro fixo nem cortes no fim.
+
 ## Novidades da 2.11 · Renda passiva total (RV + RF)
 
 - **2.11.1:** a quebra RV / RF (líq.) fica em duas linhas, sem cortes. Cada posição tem alvo individual da matriz (FIIs: 10% tijolo + 10% papel; nos outros blocos, o alvo do bloco dividido entre os ativos da carteira), usado no banner do núcleo, que mostra "bloco congelado" quando o bloco passou do teto.

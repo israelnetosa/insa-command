@@ -886,6 +886,7 @@ function falar(texto, botao, { tela = false } = {}) {
   const limpo = paraFala(texto);
   if (!limpo) return;
   VOZ.ultimaFala = String(texto);
+  const LEG = { legivel: String(texto), mede: (c) => paraFala(c).length };   // legenda sincronizada em texto legível
   setTimeout(() => rostoAberto()?.dados?.(dadosDaFala(texto)), 0);
   const rosto = tela && pref('rosto') ? abrirRostoManuel() : rostoAberto();
   if (cfg.voz_motor === 'desligada') { rosto?.legenda(texto); return; }
@@ -901,21 +902,21 @@ function falar(texto, botao, { tela = false } = {}) {
       restaurarBotao();
       if (minhaGeracao !== FALA_GERACAO) return;   // já foi cancelada por um novo pedido: não toca
       AUDIO = new Audio(u); AUDIO.onplay = () => holoEstado('falando'); AUDIO.onended = AUDIO.onpause = () => { holoEstado(null); rostoAberto()?.calar(); };
-      rostoAberto()?.falar(limpo, { audio: AUDIO });
+      rostoAberto()?.falar(limpo, { audio: AUDIO, ...LEG });
       const audio = AUDIO;
       return AUDIO.play().catch((e) => {   // som automático bloqueado: mostra a legenda e toca no primeiro toque
         const r = rostoAberto(); if (!r || e?.name !== 'NotAllowedError') throw e;
-        r.calar(); r.aguardarToque(() => { r.falar(limpo, { audio }); audio.play().catch(() => {}); });
+        r.calar(); r.aguardarToque(() => { r.falar(limpo, { audio, ...LEG }); audio.play().catch(() => {}); });
       });
     }).catch(e => {
       restaurarBotao(); AUDIO_CACHE.delete(chave);
       if (minhaGeracao !== FALA_GERACAO) return;
-      toast('Voz natural indisponível agora (' + e.message + '). Usando a voz do aparelho.'); falarAparelho(limpo);
+      toast('Voz natural indisponível agora (' + e.message + '). Usando a voz do aparelho.'); rostoAberto()?.falar(limpo, { porPalavra: true, ...LEG }); falarAparelho(limpo);
     });
     return;
   }
   restaurarBotao();
-  rostoAberto()?.falar(limpo, { porPalavra: true });
+  rostoAberto()?.falar(limpo, { porPalavra: true, ...LEG });
   falarAparelho(limpo);
 }
 // Voz do aparelho: uma fala só (sem picotar por linha), voz masculina pt-BR quando existir, ritmo natural
@@ -942,7 +943,7 @@ async function falarNativo(T, texto) {
     if (minha !== FALA_GERACAO) return;
     holoEstado('falando'); FALANDO_NATIVO = true;
     // sem marcas de palavra em alguns motores: a boca segue o tempo estimado
-    setTimeout(() => { if (!marcou && minha === FALA_GERACAO) rostoAberto()?.falar(texto); }, 700);
+    setTimeout(() => { if (!marcou && minha === FALA_GERACAO) rostoAberto()?.falar(texto, { legivel: VOZ.ultimaFala, mede: (c) => paraFala(c).length }); }, 700);
     await T.speak({ text: texto, lang: 'pt-BR', rate: 1, pitch: 0.92, volume: 1, ...(voz >= 0 ? { voice: voz } : {}) });
   } catch (e) { toast('Voz do aparelho falhou: ' + (e?.message || e)); }
   finally {
@@ -1016,8 +1017,8 @@ async function processarFala(falado) {
   try {
     const res = await api('/api/manuel/mensagem', { method: 'POST', body: { texto: a.texto } });
     const pend = (res.propostas || []).find(p => p.status === 'pendente');
-    if (pend) { VOZ.prop = pend; falar(lerProposta(pend, brl), null, { tela: true }); r.legenda(lerProposta(pend, brl)); if (ESCUTA) ouvirDepoisDeFalar(); }
-    else { falar(ehLongo(res.texto) ? res.texto.slice(0, 900) : res.texto, null, { tela: true }); r.legenda(res.texto); }
+    if (pend) { VOZ.prop = pend; falar(lerProposta(pend, brl), null, { tela: true }); if (ESCUTA) ouvirDepoisDeFalar(); }
+    else { falar(ehLongo(res.texto) ? res.texto.slice(0, 900) : res.texto, null, { tela: true }); }
     atualizarConsole();
   } catch (e) { holoEstado(null); falar('Falha: ' + e.message, null, { tela: true }); }
 }
@@ -1249,7 +1250,7 @@ function mostrarAvisos(r) {
   const tks = new Set(AVISOS.map(a => a.ticker).filter(Boolean));
   try { const vistos = JSON.parse(localStorage.getItem(chaveAvisos()) || '[]'); localStorage.setItem(chaveAvisos(), JSON.stringify([...vistos, ...AVISOS.map(a => a.id)])); } catch {}
   AVISOS = []; PUXA?.classList.remove('aviso'); if (PUXA) PUXA.dataset.n = '';
-  falar(txt, null, { tela: true }); r.legenda(txt);
+  falar(txt, null, { tela: true });
   setTimeout(() => r.dados?.((S?.posicoes || []).filter(p => tks.has(p.ticker)).map(p => ({ rotulo: p.ticker, valor: brl(p.preco), extra: `${p.var_dia > 0 ? '+' : ''}${nf(p.var_dia ?? 0)}%`, sinal: Math.sign(p.var_dia || 0) }))), 50);
   return true;
 }
@@ -1285,7 +1286,7 @@ async function saudacaoDiaria(forcar = false) {
     const msg = `${oi}. ${leitura} ${MOTIVACAO[dia % MOTIVACAO.length]}`;
     if (!pref('rosto')) { falar(msg); return; }
     const r = abrirRostoManuel(); r.humor({ variacao_pct: sd.variacao_pct, alertas: sd.alertas });
-    falar(msg, null, { tela: true }); r.legenda(msg);
+    falar(msg, null, { tela: true });
   } catch { /* sem saudação hoje: não atrapalha o app */ }
 }
 function limparConversa() {

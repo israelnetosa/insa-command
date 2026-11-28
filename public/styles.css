@@ -655,3 +655,13 @@ html.com-rosto body { overflow: hidden; }
 .ord-just { margin-top: 8px; }
 .kpi-quebra { display: flex; flex-direction: column; gap: 2px; font: 600 12px var(--mono); color: #d8fbff; letter-spacing: .04em; margin: 2px 0 4px; }
 .kpi-quebra span { white-space: nowrap; }
+/* legenda sincronizada: um trecho por vez, em texto legível, troca suave acompanhando a voz */
+.rosto-legenda { min-height: 3.2em; max-height: none; overflow: visible; display: grid; gap: 6px; justify-items: center; align-content: center; }
+.rosto-legenda .leg-titulo { font: 600 10px var(--mono); letter-spacing: .3em; text-transform: uppercase; color: #ffb347; opacity: .85; }
+.rosto-legenda .leg-frase { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 34ch; text-wrap: balance;
+  padding: 6px 14px; background: rgba(0,0,0,.45); border-radius: 6px; box-shadow: 0 0 24px rgba(0,0,0,.5); }
+.rosto-legenda[data-prog]::after { content: attr(data-prog); font: 400 9px var(--mono); letter-spacing: .2em; color: rgba(165,243,252,.45); }
+.leg-troca .leg-frase { animation: leg-entra .35s cubic-bezier(.32,.72,0,1) both; }
+@keyframes leg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
+@media (min-width: 700px) { .rosto-legenda .leg-frase { max-width: 46ch; } }
+@media (prefers-reduced-motion: reduce) { .leg-troca .leg-frase { animation: none; } }
