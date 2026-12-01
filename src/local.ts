@@ -66,7 +66,7 @@ export async function responderLocal(texto: string, tk: Toolkit, agora = new Dat
 
   // 1. Lançamentos declarados ("comprei 10 BTLG11 a 98,50") → proposta para confirmar
   const lanc = await lancamento(t, tk, agora, texto);
-  if (lanc) return ok(lanc.texto, 'propor_lancamento', [lanc.id]);
+  if (lanc) return ok(lanc.texto, 'propor_lancamento', lanc.id ? [lanc.id] : []);
   if (/\b(comprei|vendi|recebi|aportei|depositei|transferi|apliquei|resgatei)\b/.test(t)) {
     if (!estrito) return null;   // não entendi os números: a IA interpreta
     return ok(['Não consegui ler os números desse lançamento. Formatos que entendo sem IA:',
@@ -82,6 +82,40 @@ export async function responderLocal(texto: string, tk: Toolkit, agora = new Dat
   }
   const s = await tk.state();
   const posicoes: any[] = s.posicoes || [];
+
+  // Conferência manual com o banco: "conferir nubank: ações 5408,37 · renda fixa 780,20 · caixa 0,86"
+  if (/\b(confer\w*|bate|batem|diferenca|comparar?)\b/.test(t) && /\b(nubank|nu|banco|corretora)\b/.test(t)) {
+    const pega = (re: RegExp) => { const m = t.match(re); return m ? lerValor(m[1]) : null; };
+    const bRV = pega(/(?:acoes|renda variavel|rv|investido)\D{0,12}?(\d[\d.,]*)/);
+    const bRF = pega(/(?:renda fixa|rf|caixinhas?|cdb)\D{0,12}?(\d[\d.,]*)/);
+    const bCx = pega(/(?:caixa|saldo|conta|disponivel)\D{0,12}?(\d[\d.,]*)/);
+    if (bRV != null || bRF != null || bCx != null) {
+      const tot = s.totais || {};
+      const linhas: string[] = ['Conferência base × banco:'];
+      const lin = (nome: string, base: number, banco: number | null) => {
+        if (banco == null) return; const d = Math.round((base - banco) * 100) / 100;
+        linhas.push(`- ${nome}: base ${brl(base)} · banco ${brl(banco)} · diferença ${d > 0 ? '+' : ''}${brl(d)}${banco ? ` (${num(d / banco * 100)}%)` : ''}`);
+      };
+      lin('Renda variável', tot.investido ?? 0, bRV); lin('Renda fixa', tot.renda_fixa ?? 0, bRF); lin('Caixa', tot.caixa ?? 0, bCx);
+      if (bRV != null && bRF != null && bCx != null) lin('Total', (tot.investido ?? 0) + (tot.renda_fixa ?? 0) + (tot.caixa ?? 0), bRV + bRF + bCx);
+      linhas.push('Diagnóstico:');
+      if (bRV != null) {
+        const d = (tot.investido ?? 0) - bRV, pctd = bRV ? Math.abs(d / bRV * 100) : 0;
+        if (pctd < 0.5) linhas.push(`- RV: diferença de ${num(pctd)}% é horário de cotação (a base usa a última cotação recebida, com até ~15 min de atraso; o banco, o preço do momento).`);
+        else linhas.push(`- RV: ${num(pctd)}% é mais do que horário de cotação. Confira quantidades por ativo no banco contra a lista abaixo (compra, venda ou desdobramento não registrado).`);
+        linhas.push('  Base por ativo (qtd × preço usado = valor): ' + posicoes.filter(p => p.qtd > 0).map(p => `${p.ticker} ${num(p.qtd)}×${brl(p.preco)}=${brl(p.valor)}`).join(' · '));
+      }
+      if (bRF != null) {
+        const d = (tot.renda_fixa ?? 0) - bRF;
+        linhas.push(Math.abs(d) < 0.01 ? '- RF: bate.' : d < 0
+          ? `- RF: o banco tem ${brl(-d)} a mais. Rendimento diário das caixinhas não entra sozinho na base. Para alinhar, envie: "ajuste a renda fixa para ${num(bRF)}".`
+          : `- RF: a base tem ${brl(d)} a mais. Pode haver aplicação registrada em dobro ou um resgate (ex.: uso da caixinha no cartão) não registrado. Para alinhar: "ajuste a renda fixa para ${num(bRF)}".`);
+      }
+      if (bCx != null && Math.abs((tot.caixa ?? 0) - bCx) >= 0.01) linhas.push(`- Caixa: para alinhar, envie "ajuste o caixa para ${num(bCx)}".`);
+      linhas.push('Nada foi alterado. Os ajustes viram proposta e só gravam com "Confirmar".');
+      return ok(linhas.join('\n'), 'conferencia_banco');
+    }
+  }
   const fase = (s.fases || []).find((f: any) => f.id === s.missao?.fase?.id);
 
   // Próximos passos rumo a um alvo de renda ("o que fazer para chegar a 25/mês?", "analisar a carteira")
@@ -216,7 +250,20 @@ async function lancamento(t: string, tk: Toolkit, agora: Date, original: string)
   const data = /\bontem\b/.test(t) ? hojeBRT(new Date(agora.getTime() - 86400_000))
     : (t.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1] ?? hojeBRT(agora));
   let mov: any = null;
-  let m = t.match(/\b(comprei|vendi)\s+(\d+)\s+(?:cotas?\s+|acoes\s+|acao\s+)?(?:de\s+|do\s+|da\s+)?([a-z]{4}\d{1,2})\s+(?:a|por|@|cada|ao preco de|pagando)\s*(?:r\$\s*)?(\d[\d.,]*)/);
+  // "ajuste o caixa para 0,86" / "caixa está em 0,86" → ajuste_caixa com a diferença; idem para renda fixa
+  const alvo = t.match(/\b(?:ajust\w*|corrig\w*|acert\w*|deix\w*|coloc\w*)?\s*(?:o\s+|a\s+)?(caixa|saldo|renda fixa|rf)\s+(?:esta\s+|fica\s+|ficar\s+)?(?:para|em|=|com|a)\s+(?:r\$\s*)?(\d[\d.,]*)/);
+  if (alvo && /\b(ajust|corrig|acert|deix|coloc|esta|fica)/.test(t)) {
+    const s0 = await tk.state(); const v = lerValor(alvo[2]);
+    if (v != null) {
+      const rf = /renda fixa|\brf\b/.test(alvo[1]);
+      const atual = rf ? Number(s0.totais?.renda_fixa) || 0 : Number(s0.totais?.caixa) || 0;
+      const dif = Math.round((v - atual) * 100) / 100;
+      if (Math.abs(dif) < 0.005) return { id: 0, texto: `${rf ? 'A renda fixa' : 'O caixa'} já está em ${brl(v)}. Nada a ajustar.` } as any;
+      mov = rf ? { tipo: 'rendimento_rf', data, valor: dif, nota: `saldo RF conferido com o banco: ${brl(v)} (era ${brl(atual)})` }
+               : { tipo: 'ajuste_caixa', data, valor: dif, nota: `caixa conferido com o banco: ${brl(v)} (era ${brl(atual)})` };
+    }
+  }
+  let m = mov ? null : t.match(/\b(comprei|vendi)\s+(\d+)\s+(?:cotas?\s+|acoes\s+|acao\s+)?(?:de\s+|do\s+|da\s+)?([a-z]{4}\d{1,2})\s+(?:a|por|@|cada|ao preco de|pagando)\s*(?:r\$\s*)?(\d[\d.,]*)/);
   if (m) {
     const custos = t.match(/(?:custo|taxa|corretagem)s?\s*(?:de\s*)?(?:r\$\s*)?(\d[\d.,]*)/);
     mov = { tipo: m[1] === 'comprei' ? 'compra' : 'venda', data, ticker: m[3].toUpperCase(), qtd: Number(m[2]), preco: lerValor(m[4]), custos: custos ? lerValor(custos[1]) ?? 0 : 0 };
@@ -236,14 +283,16 @@ async function lancamento(t: string, tk: Toolkit, agora: Date, original: string)
       : /^(tenho|rendeu|rendimento)/.test(m[1]) ? { tipo: 'rendimento_rf', data, valor: v }
       : { tipo: 'aplicacao_rf', data, valor: v };
   }
-  if (!mov || [mov.qtd, mov.preco, mov.valor].some(v => v === null || (v !== undefined && !(v > 0)))) return null;
+  const podeNegativo = mov && (mov.tipo === 'ajuste_caixa' || mov.tipo === 'rendimento_rf');
+  if (!mov || [mov.qtd, mov.preco, mov.valor].some(v => v === null || (v !== undefined && !(podeNegativo ? v !== 0 : v > 0)))) return null;
 
   const p = await tk.propor(mov, original.slice(0, 280));
   const L = p.lancamento, e = p.efeito;
   const desc = L.tipo === 'aporte' ? `aporte de ${brl(L.valor)}`
+    : L.tipo === 'ajuste_caixa' ? `ajuste de caixa de ${L.valor > 0 ? '+' : ''}${brl(L.valor)} (${L.nota ?? ''})`
     : L.tipo === 'aplicacao_rf' ? `aplicação de ${brl(L.valor)} em renda fixa (sai do caixa)`
     : L.tipo === 'resgate_rf' ? `resgate de ${brl(L.valor)} da renda fixa (volta ao caixa)`
-    : L.tipo === 'rendimento_rf' ? `saldo/rendimento de ${brl(L.valor)} em renda fixa`
+    : L.tipo === 'rendimento_rf' ? `${L.valor < 0 ? 'correção' : 'saldo/rendimento'} de ${L.valor > 0 ? '+' : ''}${brl(L.valor)} em renda fixa${L.nota ? ` (${L.nota})` : ''}`
     : L.tipo === 'provento' ? `provento (${L.subtipo}) de ${brl(L.valor)} de ${L.ticker}`
     : `${L.tipo} de ${L.qtd} ${L.ticker} a ${brl(L.preco)}${L.custos ? ` + custos ${brl(L.custos)}` : ''}`;
   return { id: p.id, texto: [
