@@ -16,6 +16,11 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.13 · Conferência com o banco pelo Manuel
+
+- "Ajuste o caixa para 0,86" / "ajuste a renda fixa para 780,20": o Manuel calcula a diferença contra a base e prepara o ajuste (ajuste de caixa ou correção de RF, com nota), que só grava com "Confirmar".
+- "Conferir nubank: ações 5408,37 · renda fixa 780,20 · caixa 0,86": compara base × banco em RV, RF, caixa e total, diz se a diferença de RV é só horário de cotação (< 0,5%) ou quantidade, lista a base por ativo (qtd × preço usado) e sugere os ajustes. Não altera nada.
+
 ## Novidades da 2.12 · Legenda sincronizada com a voz
 
 - Enquanto o Manuel fala, a legenda mostra só o trecho que está sendo dito, em texto legível (R$ 5.313,58, 7,3%, não "5.313 reais e 58 centavos"), trocando suavemente com a voz. Funciona com a voz Gemini (tempo do áudio), a do navegador e a nativa do Android (marcas de palavra).

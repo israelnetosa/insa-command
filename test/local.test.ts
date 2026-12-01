@@ -118,3 +118,13 @@ test('modo econômico (estrito): sem "ia:" nunca devolve null, então a IA não 
   // com o prefixo, vai para a IA
   assert.equal(await responderLocal('ia: analise a carteira', t, agora, true), null);
 });
+
+test('ajuste de caixa por saldo-alvo e conferência com o banco', async () => {
+  const { t: t2, propostas } = tk();
+  const r = await responderLocal('Ajuste o caixa para 0,86', t2, agora);
+  assert.equal(propostas[0].lancamento.tipo, 'ajuste_caixa'); assert.equal(propostas[0].lancamento.valor, -299.14);
+  const c = await responderLocal('conferir nubank: ações 2050 · renda fixa 0 · caixa 0,86', t2, agora);
+  assert.match(c!.texto, /Renda variável: base R\$ 2\.000,00 · banco R\$ 2\.050,00/);
+  assert.match(c!.texto, /ajuste o caixa para 0,86/);
+  void r;
+});
