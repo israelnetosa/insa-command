@@ -883,41 +883,82 @@ function falar(texto, botao, { tela = false } = {}) {
   pararFala();
   const minhaGeracao = FALA_GERACAO;
   const cfg = CONV?.config || {};
-  const limpo = paraFala(texto);
+  const ouvir = paraOuvir(texto);          // relatório de 4 seções → versão falada objetiva; o texto completo fica na tela
+  const limpo = paraFala(ouvir);
   if (!limpo) return;
-  VOZ.ultimaFala = String(texto);
-  const LEG = { legivel: String(texto), mede: (c) => paraFala(c).length };   // legenda sincronizada em texto legível
+  VOZ.ultimaFala = String(ouvir);
   setTimeout(() => rostoAberto()?.dados?.(dadosDaFala(texto)), 0);
   const rosto = tela && pref('rosto') ? abrirRostoManuel() : rostoAberto();
-  if (cfg.voz_motor === 'desligada') { rosto?.legenda(texto); return; }
+  if (cfg.voz_motor === 'desligada') { rosto?.legenda(ouvir); return; }
   if (botao) { botao.disabled = true; botao.dataset.rotuloOriginal ??= botao.textContent; botao.textContent = '⏳ carregando…'; }
   const restaurarBotao = () => { if (botao) { botao.disabled = false; botao.textContent = botao.dataset.rotuloOriginal; } };
+  // fala longa: em partes de frases completas, tocadas em sequência (nenhum motor corta no meio)
+  const partes = partesDeFala(ouvir).map(p => ({ legivel: p, limpo: paraFala(p) })).filter(p => p.limpo);
+  const LEG = (p) => ({ legivel: p.legivel, mede: (c) => paraFala(c).length });
   if (cfg.voz_motor === 'gemini' && CONV?.chaves?.gemini) {
-    const chave = (cfg.voz_nome || '') + '|' + limpo;
     holoEstado('pensando');
-    const pronto = AUDIO_CACHE.get(chave) ?? fetch('/api/manuel/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: limpo, voz: cfg.voz_nome }) })
-      .then(r => r.ok ? r.blob() : r.json().then(j => Promise.reject(new Error(j.erro))))
-      .then(b => { const u = URL.createObjectURL(b); if (AUDIO_CACHE.size > 20) AUDIO_CACHE.delete(AUDIO_CACHE.keys().next().value); AUDIO_CACHE.set(chave, Promise.resolve(u)); return u; });
-    pronto.then(u => {
-      restaurarBotao();
-      if (minhaGeracao !== FALA_GERACAO) return;   // já foi cancelada por um novo pedido: não toca
-      AUDIO = new Audio(u); AUDIO.onplay = () => holoEstado('falando'); AUDIO.onended = AUDIO.onpause = () => { holoEstado(null); rostoAberto()?.calar(); };
-      rostoAberto()?.falar(limpo, { audio: AUDIO, ...LEG });
-      const audio = AUDIO;
-      return AUDIO.play().catch((e) => {   // som automático bloqueado: mostra a legenda e toca no primeiro toque
-        const r = rostoAberto(); if (!r || e?.name !== 'NotAllowedError') throw e;
-        r.calar(); r.aguardarToque(() => { r.falar(limpo, { audio, ...LEG }); audio.play().catch(() => {}); });
+    const pedir = (p) => {
+      const chave = (cfg.voz_nome || '') + '|' + p.limpo;
+      const pronto = AUDIO_CACHE.get(chave) ?? fetch('/api/manuel/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: p.limpo, voz: cfg.voz_nome }) })
+        .then(r => r.ok ? r.blob() : r.json().then(j => Promise.reject(new Error(j.erro))))
+        .then(b => URL.createObjectURL(b));
+      if (AUDIO_CACHE.size > 30) AUDIO_CACHE.delete(AUDIO_CACHE.keys().next().value);
+      AUDIO_CACHE.set(chave, pronto); pronto.catch(() => AUDIO_CACHE.delete(chave));
+      return pronto;
+    };
+    const tocar = (k) => {
+      if (minhaGeracao !== FALA_GERACAO || k >= partes.length) { if (k >= partes.length) { holoEstado(null); rostoAberto()?.calar(); } return; }
+      const p = partes[k];
+      if (k + 1 < partes.length) pedir(partes[k + 1]);   // já busca a próxima enquanto esta toca
+      pedir(p).then(u => {
+        restaurarBotao();
+        if (minhaGeracao !== FALA_GERACAO) return;
+        AUDIO = new Audio(u); AUDIO.onplay = () => holoEstado('falando');
+        AUDIO.onended = () => tocar(k + 1);
+        rostoAberto()?.falar(p.limpo, { audio: AUDIO, ...LEG(p) });
+        const audio = AUDIO;
+        return AUDIO.play().catch((e) => {   // som automático bloqueado: toca no primeiro toque
+          const r = rostoAberto(); if (!r || e?.name !== 'NotAllowedError') throw e;
+          r.calar(); r.aguardarToque(() => { r.falar(p.limpo, { audio, ...LEG(p) }); audio.play().catch(() => {}); });
+        });
+      }).catch(e => {
+        restaurarBotao();
+        if (minhaGeracao !== FALA_GERACAO) return;
+        toast('Voz natural indisponível agora (' + e.message + '). Usando a voz do aparelho.');
+        const resto = partes.slice(k);
+        falarPartesAparelho(resto, minhaGeracao);
       });
-    }).catch(e => {
-      restaurarBotao(); AUDIO_CACHE.delete(chave);
-      if (minhaGeracao !== FALA_GERACAO) return;
-      toast('Voz natural indisponível agora (' + e.message + '). Usando a voz do aparelho.'); rostoAberto()?.falar(limpo, { porPalavra: true, ...LEG }); falarAparelho(limpo);
-    });
+    };
+    tocar(0);
     return;
   }
   restaurarBotao();
-  rostoAberto()?.falar(limpo, { porPalavra: true, ...LEG });
-  falarAparelho(limpo);
+  falarPartesAparelho(partes, minhaGeracao);
+}
+/** Divide o texto legível em partes de frases completas (≤ ~450 caracteres), sem cortar números nem parênteses. */
+function partesDeFala(t) {
+  const linhas = String(t || '').replace(/\*\*/g, '').split('\n').map(l => l.trim()).filter(Boolean);
+  const pedacos = [];
+  for (const l of linhas) for (let f of l.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9"(+-])/)) {
+    while (f.length > 450) { const k = f.lastIndexOf(' ', 450); pedacos.push(f.slice(0, k > 0 ? k : 450)); f = f.slice(k > 0 ? k + 1 : 450); }
+    if (f) pedacos.push(f);
+  }
+  const out = []; let atual = '';
+  for (const f of pedacos) { if ((atual + ' ' + f).length > 450 && atual) { out.push(atual.trim()); atual = f; } else atual = (atual + ' ' + f).trim(); }
+  if (atual.trim()) out.push(atual.trim());
+  return out;
+}
+/** Relatórios de 4 seções viram uma fala objetiva; o resto é falado inteiro. */
+function paraOuvir(texto) { return /^##\s/m.test(String(texto || '')) ? resumoFalado(texto) : String(texto || ''); }
+/** Voz do aparelho em sequência: nativa (Android) parte a parte; navegador encadeia sozinho. */
+async function falarPartesAparelho(partes, geracao) {
+  const T = TTS_NATIVO();
+  if (!T) { const todo = partes.map(p => p.legivel).join(' '); rostoAberto()?.falar(paraFala(todo), { porPalavra: true, legivel: todo, mede: (c) => paraFala(c).length }); falarAparelho(paraFala(todo)); return; }
+  for (const p of partes) {
+    if (geracao !== FALA_GERACAO) return;
+    rostoAberto()?.falar(p.limpo, { porPalavra: true, legivel: p.legivel, mede: (c) => paraFala(c).length });
+    await falarNativo(T, p.limpo, { ultimaParte: p === partes[partes.length - 1] });
+  }
 }
 // Voz do aparelho: uma fala só (sem picotar por linha), voz masculina pt-BR quando existir, ritmo natural
 /* Android: o WebView não tem voz (speechSynthesis fica mudo), então fala pelo motor de voz do próprio telemóvel */
@@ -934,7 +975,7 @@ async function vozNativa(T) {
   } catch { VOZ_NATIVA = -1; }
   return VOZ_NATIVA;
 }
-async function falarNativo(T, texto) {
+async function falarNativo(T, texto, { ultimaParte = true } = {}) {
   const minha = FALA_GERACAO;
   let ouvinte = null, marcou = false;
   try {
@@ -942,14 +983,13 @@ async function falarNativo(T, texto) {
     const voz = await vozNativa(T);
     if (minha !== FALA_GERACAO) return;
     holoEstado('falando'); FALANDO_NATIVO = true;
-    // sem marcas de palavra em alguns motores: a boca segue o tempo estimado
-    setTimeout(() => { if (!marcou && minha === FALA_GERACAO) rostoAberto()?.falar(texto, { legivel: VOZ.ultimaFala, mede: (c) => paraFala(c).length }); }, 700);
+    void marcou;   // sem marcas de palavra, a boca segue o tempo estimado do trecho (já iniciado por quem chamou)
     await T.speak({ text: texto, lang: 'pt-BR', rate: 1, pitch: 0.92, volume: 1, ...(voz >= 0 ? { voice: voz } : {}) });
   } catch (e) { toast('Voz do aparelho falhou: ' + (e?.message || e)); }
   finally {
     try { ouvinte?.remove?.(); } catch {}
     FALANDO_NATIVO = false;
-    if (minha === FALA_GERACAO) { holoEstado(null); rostoAberto()?.calar(); }
+    if (minha === FALA_GERACAO && ultimaParte) { holoEstado(null); rostoAberto()?.calar(); }
   }
 }
 function falarAparelho(texto) {
@@ -1018,7 +1058,7 @@ async function processarFala(falado) {
     const res = await api('/api/manuel/mensagem', { method: 'POST', body: { texto: a.texto } });
     const pend = (res.propostas || []).find(p => p.status === 'pendente');
     if (pend) { VOZ.prop = pend; falar(lerProposta(pend, brl), null, { tela: true }); if (ESCUTA) ouvirDepoisDeFalar(); }
-    else { falar(ehLongo(res.texto) ? res.texto.slice(0, 900) : res.texto, null, { tela: true }); }
+    else { falar(res.texto, null, { tela: true }); }   // relatório longo vira fala objetiva; o texto completo fica no console
     atualizarConsole();
   } catch (e) { holoEstado(null); falar('Falha: ' + e.message, null, { tela: true }); }
 }
@@ -1261,17 +1301,32 @@ setInterval(async () => {
 }, 600000);
 /* Do relatório de 4 seções, a versão para falar: status, alertas principais, a ordem e o próximo marco */
 function resumoFalado(texto) {
+  // fala objetiva do relatório: núcleo, o alerta que importa, a ordem do aporte e o próximo marco (sem parênteses nem detalhes)
   const sec = {}; let atual = '';
   for (const l of String(texto || '').split('\n')) {
     const h = l.match(/^##\s*(\d)/); if (h) { atual = h[1]; sec[atual] = []; continue; }
-    if (atual && l.trim()) sec[atual].push(l.replace(/^[-\d.]+\s*/, '').trim());
+    if (atual && l.trim()) sec[atual].push(l.replace(/^[-\d.]+\s+/, '').replace(/\*\*/g, '').trim());
   }
   if (!sec['1']) return String(texto || '').split('\n').filter(Boolean).slice(0, 3).join(' ');
-  const st = sec['1'].filter(l => /^(Patrim|Caixa|Renda)/.test(l)).map(l => l.replace(/\s*\(ativos[^)]*\)/, ''));
-  const al = (sec['2'] || []).filter(l => !/^Nenhum/.test(l)).slice(0, 2);
-  const ex = (sec['3'] || []).filter(l => /→/.test(l));
+  const semParen = (x) => x.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const achar = (arr, re) => (arr || []).find(l => re.test(l));
+  const fim = (x) => /[.!?]$/.test(x) ? x : x + '.';
+  const out = [];
+  const pat = achar(sec['1'], /^Patrim/); if (pat) out.push(fim(semParen(pat).replace('Patrimônio total:', 'Patrimônio de')));
+  const cx = achar(sec['1'], /^Caixa\/RF/); if (cx) { const m = cx.match(/([\d,]+)%.*?(VERDE|VERMELHO)/); if (m) out.push(m[2] === 'VERDE' ? `Caixa e renda fixa em ${m[1]}%, dentro do mínimo.` : `Caixa e renda fixa em ${m[1]}%, abaixo do mínimo: trava de caixa ativa.`); }
+  const dia = achar(sec['1'], /^Resultado do dia/); if (dia) out.push(fim(dia.replace(/:\s*-R\$/, ': menos R$').replace(/:\s*\+R\$/, ': mais R$')));
+  const ren = achar(sec['1'], /^Renda passiva|^Renda mensal/); if (ren) out.push(fim(semParen(ren).split(' · ')[0].replace(/^Renda passiva mensal:|^Renda mensal estimada:/, 'Renda passiva de') + ' por mês'));
+  const al = (sec['2'] || []).filter(l => !/^Nenhum|^Liquidez|^Anti-FOMO/.test(l)).map(l => semParen(l.split(/:\s|\s—\s/)[0]) + (/CONGELADO/.test(l) ? ', congelado para aportes' : '')).slice(0, 2);
+  if (al.length) out.push('Alerta: ' + al.join('; ') + '.');
+  const ord = (sec['3'] || []).filter(l => /→/.test(l)).map(l => {
+    const [v, resto] = l.split('→').map(x => x.trim());
+    if (/^Renda Fixa/i.test(resto)) return `${v} em renda fixa`;
+    const m = resto.match(/^(\d+)\s*×\s*(\S+)\s*a\s*(R\$\s*\d[\d.]*,\d{2})/); return m ? `${m[1]} ${m[2]} a ${m[3]}` : semParen(resto.split('.')[0]);
+  });
+  if (ord.length) out.push('Ordem do aporte: ' + ord.join(' e ') + '.');
   const rd = (sec['4'] || []).find(l => /faltam/.test(l));
-  return [...st, al.length ? 'Alertas: ' + al.join(' ') : 'Sem alertas de risco.', ex.length ? 'Ordem do próximo aporte: ' + ex.join(' ') : '', rd ? 'Próximo marco: ' + rd : ''].filter(Boolean).join(' ');
+  if (rd) { const m = rd.match(/^(R\$\s*[\d.,]+)\/mês.*?faltam (R\$\s*[\d.,]+)\/mês/); if (m) out.push(`Próximo marco, ${m[1]} por mês: faltam ${m[2]}.`); }
+  return out.join(' ');
 }
 async function saudacaoDiaria(forcar = false) {
   if (!forcar && (!pref('saudacao') || localStorage.getItem('insa.saudacao.dia') === hoje())) return;

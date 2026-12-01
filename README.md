@@ -16,6 +16,11 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.14 · Fala completa e objetiva
+
+- O Manuel não para mais no meio: falas longas são divididas em partes de frases completas (até ~450 caracteres) e tocadas em sequência — voz Gemini (busca a próxima parte enquanto a atual toca), Android nativo (parte a parte) e navegador. Acabou o corte em 900 caracteres.
+- Relatórios de 4 seções (leitura do dia, aporte) são falados em versão objetiva — patrimônio, caixa/RF e trava, resultado do dia, renda passiva, até 2 alertas, a ordem do aporte e o próximo marco — enquanto o texto completo fica no console. A legenda acompanha a parte que está sendo dita.
+
 ## Novidades da 2.13 · Conferência com o banco pelo Manuel
 
 - "Ajuste o caixa para 0,86" / "ajuste a renda fixa para 780,20": o Manuel calcula a diferença contra a base e prepara o ajuste (ajuste de caixa ou correção de RF, com nota), que só grava com "Confirmar".
