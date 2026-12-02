@@ -1,3 +1,4 @@
+// Open Finance (Pluggy): leitura do Nubank para conferência. Só leitura.
 // Banco via Open Finance (Pluggy → Meu Pluggy → Nubank). SÓ LEITURA: nada aqui grava no razão.
 // A chave de API da Pluggy vale 2 h; é gerada na hora a partir do Client ID/Secret (segredos do Worker)
 // e guardada só em memória enquanto o Worker estiver quente.
