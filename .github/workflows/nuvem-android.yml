@@ -1,7 +1,7 @@
 # Publica a nuvem (Cloudflare Worker + D1) e compila o app Android apontando para ela.
 # Segredos que o dono cria no GitHub (Settings → Secrets and variables → Actions):
 #   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, INSA_SETUP_TOKEN, GEMINI_API_KEY
-#   opcionais: ANTHROPIC_API_KEY, BRAPI_TOKEN
+#   opcionais: ANTHROPIC_API_KEY, BRAPI_TOKEN, PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET, PLUGGY_ITEM_ID (Open Finance, só leitura)
 # Nenhum dado de carteira passa por aqui.
 name: Nuvem e Android
 on:
