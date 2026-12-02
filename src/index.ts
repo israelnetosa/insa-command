@@ -1,7 +1,7 @@
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
 
-import { lerBanco, conferir, configurado as bancoConfigurado } from './banco';
+import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
 import { ordemAporte, matrizDe } from './matriz.ts';
@@ -13,8 +13,8 @@ import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
-    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
-    "img-src 'self' data:", "connect-src 'self'", "media-src 'self' blob:", "worker-src 'self' blob:",
+    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://cdn.pluggy.ai", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
+    "img-src 'self' data: https://*.pluggy.ai", "connect-src 'self' https://*.pluggy.ai", "frame-src https://*.pluggy.ai", "media-src 'self' blob:", "worker-src 'self' blob:",
     "manifest-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
@@ -509,14 +509,32 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   // ───────── Banco (Open Finance via Pluggy): só leitura ─────────
+  // conexão do banco feita dentro do app (widget Pluggy Connect); o itemId fica no D1 e vale mais que o segredo
+  const itemSalvo = async () => (await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'pluggy_item'`).first<{ valor: string }>())?.valor;
+  const envBanco = async () => { const v = await itemSalvo(); return v ? { ...env, PLUGGY_ITEM_ID: JSON.parse(v) } : env; };
+  if (path === '/api/banco/connect-token' && req.method === 'POST') {
+    try { return json({ token: await tokenConnect(env) }); } catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
+  }
+  if (path === '/api/banco/item' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    const id = String(b?.itemId ?? '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ erro: 'ID de conexão inválido.' }, 400);
+    const ok = await itemExiste(env, fetch, id);
+    if (!ok.ok) return json({ erro: ok.erro }, 400);
+    await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('pluggy_item', ?)`).bind(JSON.stringify(id)).run();
+    await audit(env, 'banco_conectado', { banco: ok.banco });
+    return json({ ok: true, banco: ok.banco, status: ok.status });
+  }
   if (path === '/api/banco/status' && req.method === 'GET') {
     // diagnóstico sem expor as chaves: só formato e tamanho (a Pluggy usa UUIDs de 36 caracteres)
     const fmt = (v?: string) => ({ tamanho: (v ?? '').length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v ?? ''), aspas_ou_espaco: /["'\s]/.test(v ?? '') });
-    return json({ configurado: bancoConfigurado(env), client_id: fmt(env.PLUGGY_CLIENT_ID), client_secret: fmt(env.PLUGGY_CLIENT_SECRET), item_id: fmt(env.PLUGGY_ITEM_ID) });
+    const eb = await envBanco();
+    const it = eb.PLUGGY_ITEM_ID && credenciais(env) ? await itemExiste(env, fetch, eb.PLUGGY_ITEM_ID) : null;
+    return json({ configurado: bancoConfigurado(eb), credenciais: credenciais(env), conexao: it, conectado_no_app: !!(await itemSalvo()), client_id: fmt(env.PLUGGY_CLIENT_ID), client_secret: fmt(env.PLUGGY_CLIENT_SECRET), item_id: fmt(env.PLUGGY_ITEM_ID) });
   }
   if ((path === '/api/banco/bruto' || path === '/api/banco/conferencia') && req.method === 'GET') {
     try {
-      const banco = await lerBanco(env);
+      const banco = await lerBanco(await envBanco());
       await audit(env, 'banco_leitura', { investimentos: banco.investimentos.length });
       if (path === '/api/banco/bruto') return json(banco);
       const st = await state(env);

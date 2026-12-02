@@ -494,11 +494,57 @@ function plano() {
 }
 
 // ───────── ajustes ─────────
+/* Open Finance: conectar o Nubank dentro do app (widget Pluggy Connect) e conferir a base com o banco */
+async function ligarBanco() {
+  const st = document.getElementById('bancost'), out = document.getElementById('bancoout');
+  if (!st) return;
+  const atualizar = async () => {
+    try {
+      const b = await api('/api/banco/status');
+      st.textContent = !b.credenciais ? 'Faltam as chaves da Pluggy no GitHub.'
+        : b.conexao?.ok ? `Conectado: ${b.conexao.banco || 'banco'} (${b.conexao.status || 'ok'}).`
+        : 'Sem conexão ativa. Toque em "Conectar Nubank".';
+    } catch (e) { st.textContent = e.message; }
+  };
+  atualizar();
+  document.getElementById('bancocon').onclick = async () => {
+    try {
+      out.textContent = 'Abrindo a conexão segura da Pluggy…';
+      const { token } = await api('/api/banco/connect-token', { method: 'POST' });
+      if (!window.PluggyConnect) await new Promise((ok, falha) => { const sc = document.createElement('script'); sc.src = 'https://cdn.pluggy.ai/pluggy-connect/v2.8.2/pluggy-connect.js'; sc.onload = ok; sc.onerror = () => falha(new Error('Não carregou o Pluggy Connect.')); document.head.appendChild(sc); });
+      const pc = new window.PluggyConnect({
+        connectToken: token, includeSandbox: false,
+        onSuccess: async (d) => {
+          try { const r = await api('/api/banco/item', { method: 'POST', body: { itemId: d?.item?.id } }); out.textContent = `Conectado: ${r.banco || 'banco'}. Toque em "Conferir agora".`; toast('Banco conectado.'); atualizar(); }
+          catch (e) { out.textContent = 'Conectou, mas não salvou: ' + e.message; }
+        },
+        onError: (e) => { out.textContent = 'A conexão falhou: ' + (e?.message || 'erro na Pluggy'); },
+      });
+      pc.init();
+      out.textContent = 'Escolha o Nubank (Open Finance) ou o Meu Pluggy e autorize. Só leitura.';
+    } catch (e) { out.textContent = e.message; }
+  };
+  document.getElementById('bancoconf').onclick = async () => {
+    out.textContent = 'Lendo o banco…';
+    try {
+      const c = await api('/api/banco/conferencia');
+      const linhas = (c.linhas || []).filter(l => l.status !== 'ok');
+      out.innerHTML = `<div>Conexão: ${esc(c.conexao?.banco || c.conexao?.status || '—')} · atualizado ${esc(c.conexao?.atualizado_em || '—')}</div>`
+        + (linhas.length ? `<table style="margin-top:6px"><thead><tr><th>Ativo</th><th>App</th><th>Banco</th><th>Situação</th></tr></thead><tbody>${linhas.map(l => `<tr><td class="tk">${esc(l.ticker)}</td><td>${l.app ? `${nf(l.app.qtd)} · PM ${brl(l.app.pm)}` : '—'}</td><td>${l.banco ? `${nf(l.banco.qtd)} · PM ${l.banco.pm != null ? brl(l.banco.pm) : '—'}` : '—'}</td><td>${{ so_no_banco: 'só no banco', so_no_app: 'só no app', quantidade: 'quantidade', preco_medio: 'preço médio' }[l.status] || l.status}</td></tr>`).join('')}</tbody></table>`
+          : '<div>Posições batem com o banco.</div>')
+        + `<details style="margin-top:6px"><summary>Dados brutos da conferência</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify(c, null, 1).slice(0, 6000))}</pre></details>`;
+    } catch (e) { out.textContent = e.message; }
+  };
+}
 function ajustes() {
   frame('ajustes', `<div class="eyebrow">Ajustes</div><h1>Sala de máquinas</h1>
     <div class="grid g2">
       <div class="card"><h2>Migração do INSA Wallet</h2><p class="muted">Importe o arquivo <b>insa-migracao-….json</b>: cotas reais, preços médios, plano e estratégia. Você confere tudo antes de gravar.</p>
         <div class="actions"><label class="btn" style="cursor:pointer">Escolher arquivo<input type="file" id="migfile" accept=".json,application/json" class="sr"></label></div></div>
+      <div class="card"><h2>Banco (Open Finance)</h2><p class="muted">Leitura do Nubank via Pluggy, só leitura: posições, preço médio, renda fixa e operações para conferir a base. Nada é gravado sem o seu Confirmar.</p>
+        <p class="faint" id="bancost">Verificando…</p>
+        <div class="actions"><button class="btn" id="bancocon">Conectar Nubank</button><button class="btn ghost" id="bancoconf">Conferir agora</button></div>
+        <div id="bancoout" class="faint" style="margin-top:10px"></div></div>
       <div class="card"><h2>Cotações</h2><p class="muted">Atualização automática a cada 5 min no pregão (brapi.dev, reserva Yahoo).</p><div class="actions"><button class="btn ghost" id="cot">Atualizar agora</button></div></div>
       ${DESK ? `<div class="card"><h2>Atualizações</h2><p class="muted" id="ver">Versão …</p><p class="faint" id="updtx">${esc(UPD?.texto || '')}</p>
         <div class="actions"><button class="btn ghost" id="updchk">Verificar agora</button>${UPD?.estado === 'pronta' ? '<button class="btn" id="updins">Reiniciar e atualizar</button>' : ''}</div>
@@ -611,6 +657,7 @@ function ajustes() {
     await api('/api/manuel/config', { method: 'POST', body }); toast('Configuração do M.A.N.U.E.L. salva.');
     if (CONV) CONV.config = { ...CONV.config, ...body };
   });
+  ligarBanco();
   for (const k of ['rosto', 'saudacao']) document.getElementById('pf-' + k)?.addEventListener('change', (e) => { setPref(k, e.target.checked); toast('Preferência salva neste aparelho.'); });
   document.getElementById('pf-escuta')?.addEventListener('change', (e) => {
     setPref('escuta', e.target.checked);

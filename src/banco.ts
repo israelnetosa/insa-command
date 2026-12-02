@@ -10,7 +10,8 @@ export interface PluggyEnv { PLUGGY_CLIENT_ID?: string; PLUGGY_CLIENT_SECRET?: s
 
 let chave: { valor: string; ate: number } | null = null;
 
-export const configurado = (env: PluggyEnv) => !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET && env.PLUGGY_ITEM_ID);
+export const credenciais = (env: PluggyEnv) => !!(env.PLUGGY_CLIENT_ID && env.PLUGGY_CLIENT_SECRET);
+export const configurado = (env: PluggyEnv) => credenciais(env) && !!env.PLUGGY_ITEM_ID;
 
 async function apiKey(env: PluggyEnv, f: Fetch) {
   if (chave && chave.ate > Date.now()) return chave.valor;
@@ -53,7 +54,8 @@ const ticker = (inv: any) => {
 
 /** Lê o que o banco mostra: conexão, contas, investimentos e as movimentações de cada investimento. */
 export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
-  if (!configurado(env)) throw new Error('Faltam os segredos PLUGGY_CLIENT_ID, PLUGGY_CLIENT_SECRET e PLUGGY_ITEM_ID.');
+  if (!credenciais(env)) throw new Error('Faltam os segredos PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET.');
+  if (!env.PLUGGY_ITEM_ID) throw new Error('Nenhuma conexão com o banco ainda. Toque em "Conectar Nubank" nos Ajustes.');
   const id = encodeURIComponent(env.PLUGGY_ITEM_ID!);
   const item = await get(env, f, `/items/${id}`);
   const [contas, invs] = await Promise.all([
@@ -94,4 +96,20 @@ export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: n
     return { ticker: t, app: p ? { qtd: p.qtd, pm: p.preco_medio } : null, banco: b ? { qtd: b.quantidade, pm: pmBanco, cotacao: b.cotacao, saldo: b.saldo } : null, dif_qtd: difQtd, dif_pm: difPm, status };
   });
   return { linhas, divergencias: linhas.filter(l => l.status !== 'ok').length, sem_ticker: banco.investimentos.filter(i => !i.ticker).map(i => ({ nome: i.nome, tipo: i.tipo, saldo: i.saldo })) };
+}
+
+/** Token de uso único para o widget Pluggy Connect (o usuário conecta o banco dentro do app). */
+export async function tokenConnect(env: PluggyEnv, f: Fetch = fetch, itemId?: string) {
+  const r = await f(`${API}/connect_token`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-API-KEY': await apiKey(env, f) },
+    body: JSON.stringify(itemId ? { itemId } : {}), signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw new Error(`Pluggy não gerou o token de conexão (${r.status}).`);
+  const j: any = await r.json();
+  if (!j?.accessToken) throw new Error('Pluggy não devolveu o token de conexão.');
+  return j.accessToken as string;
+}
+
+/** Confere se a conexão existe para esta aplicação (o ID do meu.pluggy.ai não serve: tem de ser criado por esta aplicação). */
+export async function itemExiste(env: PluggyEnv, f: Fetch, itemId: string) {
+  try { const it = await get(env, f, `/items/${encodeURIComponent(itemId)}`); return { ok: true, status: it?.status, banco: it?.connector?.name ?? null }; }
+  catch (e: any) { return { ok: false, erro: String(e?.message ?? e) }; }
 }
