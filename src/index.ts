@@ -509,7 +509,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   // ───────── Banco (Open Finance via Pluggy): só leitura ─────────
-  if (path === '/api/banco/status' && req.method === 'GET') return json({ configurado: bancoConfigurado(env) });
+  if (path === '/api/banco/status' && req.method === 'GET') {
+    // diagnóstico sem expor as chaves: só formato e tamanho (a Pluggy usa UUIDs de 36 caracteres)
+    const fmt = (v?: string) => ({ tamanho: (v ?? '').length, uuid: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v ?? ''), aspas_ou_espaco: /["'\s]/.test(v ?? '') });
+    return json({ configurado: bancoConfigurado(env), client_id: fmt(env.PLUGGY_CLIENT_ID), client_secret: fmt(env.PLUGGY_CLIENT_SECRET), item_id: fmt(env.PLUGGY_ITEM_ID) });
+  }
   if ((path === '/api/banco/bruto' || path === '/api/banco/conferencia') && req.method === 'GET') {
     try {
       const banco = await lerBanco(env);
