@@ -16,6 +16,11 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.17 · Capital de Risco com tese e orçamento próprio
+
+- BITC11 segue no Capital de Risco com **tese escrita** (`risco_tese`) e **aportes fixos**: 5% de cada aporte mensal (`risco_aporte_pct`), tirados da parte de renda variável — nunca da trava de caixa —, guardados à parte até completar 1 cota e só enquanto o balde estiver abaixo do teto de 5%.
+- Gatilho a −20% vs PM vira **revisão de tese** válida por 90 dias (`risco_revisado_em`, `risco_revisao_dias`); **corte obrigatório a −50%** (`risco_stop_duro`), independentemente da tese. Realização de 1/3 a +50%.
+
 ## Novidades da 2.16 · Os 4 pilares e os dois baldes
 
 - **Manuel como estrategista e mentor** (Housel, Bogle, Fora da Curva, Axiomas de Zurique). Para dúvidas de onde investir, avaliação de ativo ou decisão, responde no protocolo: 1. Enquadramento do Balde · 2. Filtro de Risco e Viés · 3. Fundamentos e Margem de Segurança · 4. Plano de Ação e Critério de Saída. A leitura diária e o aporte seguem o formato da matriz.
