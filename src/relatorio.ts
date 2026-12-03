@@ -16,8 +16,9 @@ export function relatorioNucleo(s: any, ordem: any, aporte: number, opts: { rend
     `- Caixa/RF: ${num(caixaPct)}% — ${verde ? 'VERDE (≥ 15%)' : 'VERMELHO (< 15%)'}.`,
     `- Resultado do dia: ${sinal(tot.resultado_dia)}.`,
     `- Renda passiva mensal: ${brl(tot.renda_passiva_total ?? tot.renda_mes_estimada)} (RV ${brl(tot.renda_mes_estimada)} · RF líq. ${brl(tot.renda_mes_rf ?? 0)}) · DY consolidado ${num(tot.dy_consolidado ?? tot.dy_carteira)}%.`,
+    s.baldes ? `- Baldes: Base Patrimonial ${num(s.baldes.base.peso, 1)}% · Capital de Risco ${num(s.baldes.risco.peso, 1)}% (teto ${s.baldes.risco.teto}%).` : '',
     `- Matriz: ${blocos.map(b => `${b.nome.split(' ')[0]} ${num(b.peso, 1)}%`).join(' · ')}.`,
-  ];
+  ].filter(Boolean);
 
   const alertas: string[] = [];
   for (const b of blocos) if (b.status === 'congelado') alertas.push(`- ${b.nome} em ${num(b.peso, 1)}% (teto ${b.teto}%): CONGELADO PARA APORTES. Proventos dele vão para blocos abaixo do alvo.`);
@@ -30,6 +31,8 @@ export function relatorioNucleo(s: any, ordem: any, aporte: number, opts: { rend
   }
   const altas = pos.filter(p => p.var_dia != null && p.var_dia > 2);
   if (altas.length) alertas.push(`- Anti-FOMO: ${altas.map(p => `${p.ticker} +${num(p.var_dia)}%`).join(', ')} — fora da frente da fila hoje.`);
+  for (const g of (s.baldes?.gatilhos ?? [])) if (g.gatilho) alertas.push(`- Capital de Risco · ${g.ticker}: ${g.texto}.`);
+  if (s.baldes?.risco?.acima_do_teto) alertas.push(`- Capital de Risco em ${num(s.baldes.risco.peso, 1)}% (teto ${s.baldes.risco.teto}%): nenhum aporte novo nele.`);
   if (!alertas.length) alertas.push('- Nenhum bloco acima do teto, liquidez dentro do mínimo e nenhuma queda acima de 2%.');
 
   const o = ordem ?? {};

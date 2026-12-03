@@ -665,3 +665,6 @@ html.com-rosto body { overflow: hidden; }
 @keyframes leg-entra { from { opacity: 0; transform: translateY(6px); filter: blur(3px); } }
 @media (min-width: 700px) { .rosto-legenda .leg-frase { max-width: 46ch; } }
 @media (prefers-reduced-motion: reduce) { .leg-troca .leg-frase { animation: none; } }
+.fs-capital_risco.fila-selo { border-color: rgba(192,132,252,.6); color: #d8b4fe; }
+.pc-capital_risco { border-color: rgba(192,132,252,.45) !important; }
+.mz-baldes { font: 400 12px var(--mono); margin: 4px 0 0; }
