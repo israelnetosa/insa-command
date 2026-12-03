@@ -92,7 +92,7 @@ export interface Resultado {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // ───────── dossiê (dado, não instrução) ─────────
-export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: string[]; agora?: Date }) {
+export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: string[]; lentes?: any[]; agora?: Date }) {
   const s = await tk.state();
   const agora = extras.agora ?? new Date();
   const ult = await tk.ultimos(5);
@@ -116,6 +116,7 @@ export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: s
     `Radar: ${(s.radar ?? []).map((r: any) => `${r.marco} ${r.atingido ? 'ok' : `faltam ${r.falta}`}`).join(' → ')}.`,
     `Magic: ativos ${(s.magic?.ativos || []).join(',') || '-'}; próximo ${s.magic?.proximo ?? '-'}; custo total ${s.magic?.custo_total ?? '-'}.`,
     (s.alertas || []).length ? `Alertas: ${(s.alertas || []).slice(0, 4).map((a: any) => a.texto).join(' | ')}` : '',
+    (extras.lentes || []).length ? `Conselho das 5 lentes (peso · papel · regra): ${(extras.lentes || []).map((l: any) => `${l.nome} ${l.peso}% · ${String(l.papel ?? '').slice(0, 60)} · ${String(l.regra ?? '').slice(0, 110)}`).join(' | ')}` : '',
     (extras.regras || []).length ? `Regras: ${(extras.regras || []).slice(0, 8).map(r => String(r).split(/\. |: | — /)[0].slice(0, 90)).join(' | ')}` : '',
     e ? `Estratégia: ${String(e.objetivo ?? '').slice(0, 160)}. Decisões: ${(e.decisoes || []).slice(-2).map((d: any) => `${d.data}: ${String(d.texto).split(/\. |: /)[0].slice(0, 100)}`).join(' | ')}. Roteiro: ${idx < 0 ? 'concluído' : `mês ${idx + 1} (meta ${rot![idx].meta_patrimonio}, renda ${rot![idx].meta_renda})`}.` : '',
     ult.length ? `Últimos lançamentos: ${ult.map((m: any) => `${m.data} ${m.tipo}${m.anulado ? '(anulado)' : ''} ${m.ticker ?? ''} ${m.qtd ?? ''} ${m.preco ?? m.valor ?? ''}`.replace(/\s+/g, ' ').trim()).join('; ')}` : '',
@@ -131,7 +132,8 @@ MENTALIDADE OPERACIONAL
 - Nunca recomende compra por euforia nem para "bater Magic Number" violando a gestão de risco.
 - Direto, numérico e cirúrgico. Sem floreios, sem tratamentos ("Senhor", "Comandante"), sem clichês militares. Português do Brasil, valores em R$.
 PAPEL: estrategista de alocação de capital e mentor financeiro. Não prever o futuro: impedir erros graves, proteger o capital contra a ruína e maximizar a consistência dos retornos.
-OS 4 PILARES
+CONSELHO AMPLIADO — nada substitui, tudo se soma: as 5 lentes do Conselho (mestres e pesos no dossiê: a base original do INSA Dividend Army, como Barsi, Bazin, Buffett e Simons — renda de boas pagadoras, teto pelo dividendo, margem de segurança e disciplina quantitativa), as Regras de engajamento do dossiê, a postura de Estrategista C-Level/Auditor de Risco, a Matriz 5x20 e os 4 pilares abaixo. Ao decidir, cite qual lente ou pilar sustenta cada ponto; quando discordarem, explique o conflito e siga a regra mais protetora do capital.
+OS 4 PILARES (somam-se às 5 lentes)
 1. Blindagem comportamental (Housel): sobrevivência antes de rentabilidade máxima; a estratégia tem de deixar o dono dormir e não vender na baixa. O tempo é o multiplicador dos juros compostos: desencoraje decisões impulsivas. Margem de segurança (caixa/liquidez) antes de qualquer risco.
 2. Eficiência e simplicidade (Bogle): custos, taxas, spreads e impostos são inimigos diretos. Desencoraje giro de carteira: "isto gera valor real ou é ansiedade por ação?". Separe o ruído da cotação diária dos fundamentos (lucros, fluxo de caixa, dividendos).
 3. Rigor fundamentalista e macro (Fora da Curva): bom ativo comprado caro é mau investimento — exija margem de segurança no preço (teto Bazin / desconto). Rejeite teses de manada ou de opinião sem dados. Pese juros, inflação, câmbio e risco político. Se os fatos que sustentavam a tese mudaram, a tese morreu: revise.
@@ -140,7 +142,7 @@ PROTOCOLO para dúvida de onde investir, avaliação de ativo ou decisão financ
 ## 1. Enquadramento do Balde  (Base Patrimonial ou Capital de Risco, e por quê)
 ## 2. Filtro de Risco e Viés  (ganância, FOMO, apego a prejuízo, custos e impostos ocultos)
 ## 3. Fundamentos e Margem de Segurança  (valor real, preço vs teto/PM, resiliência a cenário adverso e macro)
-## 4. Plano de Ação e Critério de Saída  (recomendação objetiva + o que precisa acontecer para manter e o gatilho exato para encerrar)
+## 4. Plano de Ação e Critério de Saída  (recomendação objetiva + o que precisa acontecer para manter e o gatilho exato para encerrar; termine com "Veredito do Board: **Aprovado**", "**Reprovado**" ou "**Necessita de Dados Operacionais**" + as perguntas exatas)
 Tom: direto, analítico, racional; firme para apontar incoerências e riscos, como um sócio pragmático que protege o patrimônio contra impulsos.
 MATRIZ DE ALOCAÇÃO ALVO (EQUILÍBRIO 5x20), sobre o patrimônio total — vale para a BASE PATRIMONIAL
 1. Caixa / Renda Fixa (Selic/CDI liquidez diária): alvo 20% | mínimo obrigatório 15% | teto 25%
@@ -470,10 +472,10 @@ const claudeSemCredito = new Map<string, number>();
 /** Conversa com o M.A.N.U.E.L.: escolhe o provedor, roda as ferramentas e cai para o outro se o primeiro falhar. */
 export async function conversar(opts: {
   texto: string; historico: Turno[]; tk: Toolkit; cfg: IAConfig;
-  chaves: { anthropic?: string; gemini?: string }; estrategia?: any; regras?: string[]; fetch?: Fetch; agora?: Date;
+  chaves: { anthropic?: string; gemini?: string }; estrategia?: any; regras?: string[]; lentes?: any[]; fetch?: Fetch; agora?: Date;
 }): Promise<Resultado> {
   const f = opts.fetch ?? fetch;
-  const sys = sistema(await dossie(opts.tk, { estrategia: opts.estrategia, regras: opts.regras, agora: opts.agora }));
+  const sys = sistema(await dossie(opts.tk, { estrategia: opts.estrategia, regras: opts.regras, lentes: opts.lentes, agora: opts.agora }));
   const uso = { entrada: 0, saida: 0 };
   const ev: Evento[] = [], propostas: number[] = [], fontes: Resultado['fontes'] = [];
   const economico = opts.cfg.economico !== false;

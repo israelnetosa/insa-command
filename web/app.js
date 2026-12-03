@@ -488,6 +488,9 @@ function plano() {
       <div class="card"><h2>Regras de engajamento</h2><ol style="padding-left:18px;margin:0">${s.regras.map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
       <div class="card"><h2>Conselho · 5 lentes</h2>${s.lentes.map(l => `<p style="margin:0 0 10px"><b>${esc(l.nome)}</b> <span class="tag">${l.peso}%</span><br><span class="faint">${esc(l.papel)} — ${esc(l.regra)}</span></p>`).join('')}</div>
     </section>
+    <section class="card"><h2>Conselho ampliado · 4 pilares</h2><p class="faint" style="margin-top:-4px">Somam-se às 5 lentes e às regras de engajamento: nada foi substituído. O Manuel cita a lente ou o pilar que sustenta cada decisão; em conflito, vale a regra que mais protege o capital.</p>
+      <div class="grid g2">${PILARES.map(([n, o, r]) => `<p style="margin:0 0 10px"><b>${n}</b> <span class="tag">${o}</span><br><span class="faint">${r}</span></p>`).join('')}</div>
+      <p class="faint">Baldes: <b>Base Patrimonial</b> (matriz 5x20, nunca vende no prejuízo) · <b>Capital de Risco</b> (${esc((s.baldes?.risco?.tickers || []).join(', ') || '—')}: tese escrita, orçamento de 5% do aporte, teto 5%, revisão a −20%, corte a −50%, realização de 1/3 a +50%).</p></section>
     <section class="card"><h2>Projeção dos marcos</h2><p class="faint">Aporte mensal de ${brl(s.aporte_mensal ?? 0)} e reinvestimento de 100% dos proventos, a partir do patrimônio atual.</p>
       <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.</span></th>`).join('')}</tr></thead><tbody>
       ${proj.marcos.base.map((m, i) => `<tr><td>${brl(m.renda, 0)}</td>${Object.keys(proj.cenarios).map(n => `<td>${anos(proj.marcos[n][i].meses)}</td>`).join('')}</tr>`).join('')}
@@ -537,6 +540,12 @@ async function ligarBanco() {
     } catch (e) { out.textContent = e.message; }
   };
 }
+const PILARES = [
+  ['Morgan Housel', 'comportamento', 'Sobreviver antes de render o máximo; o tempo multiplica os juros compostos; margem de segurança em caixa antes de qualquer risco.'],
+  ['John Bogle', 'custos e simplicidade', 'Taxas, spreads e impostos são inimigos; pouco giro; fundamentos acima do ruído da cotação.'],
+  ['Fora da Curva', 'fundamentos e macro', 'Bom ativo comprado caro é mau investimento; contra a manada; juros, inflação e câmbio; fatos mudaram, tese revista.'],
+  ['Axiomas de Zurique', 'risco assimétrico', 'Dois baldes que não se misturam; no Capital de Risco, cortar a perda pequena e realizar parte do lucro; futuro é probabilidade.'],
+];
 function ajustes() {
   frame('ajustes', `<div class="eyebrow">Ajustes</div><h1>Sala de máquinas</h1>
     <div class="grid g2">

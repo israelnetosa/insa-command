@@ -16,6 +16,12 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.18 · Conselho ampliado (somar, não substituir)
+
+- As 5 lentes do Conselho e as Regras de engajamento originais voltam a entrar no dossiê do Manuel, ao lado da postura de Estrategista C-Level/Auditor de Risco, da Matriz 5x20 e dos 4 pilares (Housel, Bogle, Fora da Curva, Zurique). Ele cita a lente ou o pilar que sustenta cada ponto; em conflito, explica e segue a regra mais protetora do capital.
+- O protocolo de decisão termina com o Veredito do Board (Aprovado / Reprovado / Necessita de Dados Operacionais).
+- Estratégia ganha o cartão "Conselho ampliado · 4 pilares" ao lado das 5 lentes, com os dois baldes.
+
 ## Novidades da 2.17 · Capital de Risco com tese e orçamento próprio
 
 - BITC11 segue no Capital de Risco com **tese escrita** (`risco_tese`) e **aportes fixos**: 5% de cada aporte mensal (`risco_aporte_pct`), tirados da parte de renda variável — nunca da trava de caixa —, guardados à parte até completar 1 cota e só enquanto o balde estiver abaixo do teto de 5%.
