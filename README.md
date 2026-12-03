@@ -16,6 +16,11 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.19 · Conselho de Mestres
+
+- `src/mestres.ts` compila os mestres — Luiz Barsi, Décio Bazin, Warren Buffett, Benjamin Graham, Charlie Munger, Peter Lynch, John Bogle, Morgan Housel, Ray Dalio, Jim Simons, Fora da Curva e Max Gunther (Axiomas de Zurique) — com o que cada um ensina e a regra do app que já aplica o ensinamento.
+- Entra sempre no raciocínio do Manuel (junto das 5 lentes, regras de engajamento, matriz e pilares) e aparece em Estratégia → "Conselho de Mestres".
+
 ## Novidades da 2.18 · Conselho ampliado (somar, não substituir)
 
 - As 5 lentes do Conselho e as Regras de engajamento originais voltam a entrar no dossiê do Manuel, ao lado da postura de Estrategista C-Level/Auditor de Risco, da Matriz 5x20 e dos 4 pilares (Housel, Bogle, Fora da Curva, Zurique). Ele cita a lente ou o pilar que sustenta cada ponto; em conflito, explica e segue a regra mais protetora do capital.
