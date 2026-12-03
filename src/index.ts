@@ -353,7 +353,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     let r;
     try {
       r = await conversar({ texto: texto.replace(/^ia:\s*/i, ''), historico: hist, tk, cfg, chaves: { anthropic: env.ANTHROPIC_API_KEY, gemini: env.GEMINI_API_KEY },
-        estrategia: st.estrategia, regras: st.regras });
+        estrategia: st.estrategia, regras: st.regras, lentes: st.lentes });
     } catch (e) { return json({ erro: (e as Error).message }, 502); }
     if (economico && !r.propostas.length && r.texto)
       await tk.memo!.set(chave, JSON.stringify({ texto: r.texto, provedor: r.provedor, modelo: r.modelo, ferramentas: r.ferramentas, fontes: r.fontes }), 60).catch(() => null);
