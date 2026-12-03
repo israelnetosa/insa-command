@@ -24,6 +24,11 @@ export interface Matriz {
   risco_stop: number;      // % vs PM: abaixo disto, gatilho de corte da perda (só no Capital de Risco)
   risco_realizar: number;  // % vs PM: acima disto, realizar parte do lucro
   risco_fracao: number;    // % da posição a realizar quando o gatilho de lucro dispara
+  risco_aporte_pct: number;   // % de cada aporte mensal destinado ao Capital de Risco (orçamento próprio, nunca da trava de caixa)
+  risco_tese: string;         // tese escrita: o que tem de continuar verdade para manter
+  risco_revisado_em: string;  // última revisão da tese (AAAA-MM-DD)
+  risco_revisao_dias: number; // a tese revista vale este tempo; depois o gatilho volta a exigir decisão
+  risco_stop_duro: number;    // % vs PM: abaixo disto, corte obrigatório independentemente da tese
 }
 
 export const MATRIZ_PADRAO: Matriz = {
@@ -40,6 +45,8 @@ export const MATRIZ_PADRAO: Matriz = {
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
   taxa_rf_anual: 13.75, ir_rf: 15,
   capital_risco: ['BITC11'], risco_teto: 5, risco_stop: -20, risco_realizar: 50, risco_fracao: 33,
+  risco_aporte_pct: 5, risco_revisado_em: '2026-12-03', risco_revisao_dias: 90, risco_stop_duro: -50,
+  risco_tese: 'Exposição pequena e de longo prazo ao bitcoin como ativo escasso e descorrelacionado, via ETF regulado (BITC11), com aportes fixos (preço médio no tempo) dentro do teto de 5% do patrimônio. Quebra a tese: problema de custódia/estrutura do ETF, proibição regulatória relevante ou o bitcoin perder a posição dominante entre os criptoativos.',
 };
 
 /** Magic Number só vale para FIIs e pagadores maduros (bancos, energia). Nunca para crescimento. */
@@ -96,6 +103,7 @@ export interface Ordem {
   aporte: number; patrimonio_antes: number; patrimonio_depois: number;
   trava_caixa: boolean;
   renda_fixa: number;                                          // R$ para RF de liquidez diária
+  capital_risco: null | { valor: number; tickers: string[] };   // orçamento do balde de risco neste aporte
   compra: null | { ticker: string; bloco: BlocoId; qtd: number; preco: number; valor: number; motivo: string };
   bloco_alvo: BlocoId | null;
   sobra_para_rf: number;                                       // troco que não compra cota inteira vai para RF
@@ -120,7 +128,11 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
   if (trava) bloqueios.push(`Trava de caixa: Caixa/RF em ${antes.caixa_pct.toLocaleString('pt-BR')}% (< ${m.blocos[0].minimo ?? 15}%). ${m.trava_caixa_aporte}% do aporte vai para RF e o caixa existente não é usado em renda variável.`);
   // sem trava, só o caixa da corretora que excede o mínimo pode reforçar a compra
   const caixaLivre = trava ? 0 : Math.max(0, Math.min(caixa, caixa + rf - ((m.blocos[0].minimo ?? 15) / 100) * patDepois));
-  let orcamento = r2(aporte - rfParte + caixaLivre);
+  // Capital de Risco: orçamento próprio (% do aporte), tirado da parte de RV — nunca da trava de caixa — e só abaixo do teto
+  const valRisco = pos.filter(p => m.capital_risco.includes(p.ticker)).reduce((s0, p) => s0 + p.valor, 0);
+  const folgaRisco = Math.max(0, (m.risco_teto / 100) * patDepois - valRisco);
+  const riscoParte = aporte > 0 && m.capital_risco.length ? r2(Math.min(aporte * m.risco_aporte_pct / 100, folgaRisco, aporte - rfParte)) : 0;
+  let orcamento = r2(aporte - rfParte - riscoParte + caixaLivre);
 
   const pulverizacao = antes.patrimonio < m.pulverizacao_ate;
   const naCarteira = new Set(pos.filter(p => p.qtd > 0).map(p => p.ticker));
@@ -184,11 +196,12 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
   const gasto = compra?.valor ?? 0;
   const troco = r2(orcamento - gasto);
   // troco do aporte vai para RF; o caixa livre que não foi usado continua onde estava
-  const sobraParaRf = r2(Math.max(0, Math.min(troco, aporte - rfParte)));
+  const sobraParaRf = r2(Math.max(0, Math.min(troco, aporte - rfParte - riscoParte)));
   rfParte = r2(rfParte + sobraParaRf);
   return {
     aporte: r2(aporte), patrimonio_antes: antes.patrimonio, patrimonio_depois: r2(patDepois), trava_caixa: trava,
     renda_fixa: rfParte, compra, bloco_alvo: blocoAlvo, sobra_para_rf: sobraParaRf,
+    capital_risco: riscoParte > 0 ? { valor: riscoParte, tickers: m.capital_risco } : null,
     destinos: (rfParte > 0 ? 1 : 0) + (compra ? 1 : 0), fila, bloqueios: [...new Set(bloqueios)],
   };
 }
@@ -281,15 +294,21 @@ export function alvosIndividuais(pos: PosicaoM[], m: Matriz): Record<string, { a
 }
 
 /** Capital de Risco (Zurique): corta a perda pequena e realiza parte do lucro na meta. A Base Patrimonial nunca usa isto. */
-export function avaliarRisco(p: PosicaoM, m: Matriz, precos: Record<string, number> = {}) {
+export function avaliarRisco(p: PosicaoM, m: Matriz, precos: Record<string, number> = {}, hoje = new Date().toISOString().slice(0, 10)) {
   const preco = precos[p.ticker] ?? p.preco;
   const vsPm = p.preco_medio ? r2((preco / p.preco_medio - 1) * 100) : 0;
   const fmt = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
-  if (vsPm <= m.risco_stop) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'corte' as const,
-    texto: `${fmt(vsPm)} vs PM: gatilho de corte (${m.risco_stop}%) atingido — revisar a tese hoje; se ela não se sustenta com fatos novos, encerrar a posição e aceitar a perda pequena` };
+  const dd = (d: string) => d.split('-').reverse().join('/');
+  const prox = m.risco_revisado_em ? new Date(Date.parse(m.risco_revisado_em) + m.risco_revisao_dias * 864e5).toISOString().slice(0, 10) : null;
+  const revistaValida = !!prox && hoje <= prox;
+  if (vsPm <= m.risco_stop_duro) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'corte' as const,
+    texto: `${fmt(vsPm)} vs PM: corte obrigatório (${m.risco_stop_duro}%), independentemente da tese — encerrar e aceitar a perda` };
+  if (vsPm <= m.risco_stop && !revistaValida) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'corte' as const,
+    texto: `${fmt(vsPm)} vs PM: gatilho de revisão (${m.risco_stop}%) — reafirmar a tese com fatos ou encerrar a posição` };
   if (vsPm >= m.risco_realizar) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'realizar' as const,
     texto: `${fmt(vsPm)} vs PM: meta atingida — realizar ${m.risco_fracao}% da posição` };
-  return { ticker: p.ticker, vs_pm: vsPm, gatilho: null, texto: `${fmt(vsPm)} vs PM · corte em ${m.risco_stop}% · realização parcial em +${m.risco_realizar}%` };
+  return { ticker: p.ticker, vs_pm: vsPm, gatilho: null,
+    texto: `${fmt(vsPm)} vs PM${vsPm <= m.risco_stop && prox ? ` · tese revista em ${dd(m.risco_revisado_em)}, próxima revisão ${dd(prox)}` : ''} · corte obrigatório em ${m.risco_stop_duro}% · realização parcial em +${m.risco_realizar}%` };
 }
 
 /** Os dois baldes: peso de cada um e os gatilhos do Capital de Risco. */
