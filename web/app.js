@@ -211,6 +211,7 @@ function cardMatriz(s) {
         ${b.minimo ? `<i class="mz-min" style="left:${b.minimo / escala * 100}%"></i>` : ''}
         <i class="mz-alvo" style="left:${b.alvo / escala * 100}%"></i><i class="mz-teto" style="left:${b.teto / escala * 100}%"></i></div>
       <div class="mz-num"><b>${nf(b.peso)}%</b><small>${rot[b.status] || ''}</small></div></div>`).join('')}
+    ${s.baldes ? `<p class="mz-baldes"><b>Base Patrimonial</b> ${nf(s.baldes.base.peso)}% · <b>Capital de Risco</b> ${nf(s.baldes.risco.peso)}% <span class="faint">(teto ${s.baldes.risco.teto}% · ${esc(s.baldes.risco.tickers.join(', ') || '—')} · corte −20% / realização +50%)</span></p>` : ''}
     <p class="faint">Linha clara = alvo 20% · linha vermelha = teto 25%${s.matriz.caixa_ok ? '' : ' · tracejada = mínimo de caixa 15%'}.${mz.fii_sub ? ` FIIs: tijolo ${nf(mz.fii_sub.tijolo)}% / papel ${nf(mz.fii_sub.papel)}% (alvo 10% + 10%).` : ''}</p>
   </div></section>`;
 }
@@ -327,7 +328,7 @@ function posicoes() {
   // ordem de compra teórica: a mesma fila da matriz 5x20 (próxima compra → fila → no alvo → congelados)
   const lugar = new Map((S.fila_compra || []).map(f => [f.ticker, f]));
   const ps = [...S.posicoes].sort((a, b) => (lugar.get(a.ticker)?.posicao ?? 99) - (lugar.get(b.ticker)?.posicao ?? 99) || b.valor - a.valor);
-  const ROT = { proxima: 'PRÓXIMA COMPRA', fila: 'NA FILA', no_alvo: 'AGUARDA', bloco_congelado: 'BLOCO CONGELADO', ativo_congelado: 'CONGELADO' };
+  const ROT = { proxima: 'PRÓXIMA COMPRA', fila: 'NA FILA', no_alvo: 'AGUARDA', bloco_congelado: 'BLOCO CONGELADO', ativo_congelado: 'CONGELADO', capital_risco: 'CAPITAL DE RISCO' };
   const selo = (p) => { const f = lugar.get(p.ticker); return f ? `<span class="fila-selo fs-${f.grupo}"><b>${f.posicao}º</b> ${ROT[f.grupo]}</span>` : ''; };
   const porque = (p) => { const f = lugar.get(p.ticker); return f ? `<div class="fila-motivo fs-${f.grupo}">${esc(f.motivo)}</div>` : ''; };
   const row = (p) => `<tr>

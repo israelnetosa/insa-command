@@ -16,6 +16,13 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.16 · Os 4 pilares e os dois baldes
+
+- **Manuel como estrategista e mentor** (Housel, Bogle, Fora da Curva, Axiomas de Zurique). Para dúvidas de onde investir, avaliação de ativo ou decisão, responde no protocolo: 1. Enquadramento do Balde · 2. Filtro de Risco e Viés · 3. Fundamentos e Margem de Segurança · 4. Plano de Ação e Critério de Saída. A leitura diária e o aporte seguem o formato da matriz.
+- **Dois baldes que não misturam regras:** Base Patrimonial (matriz 5x20, nunca vende no prejuízo) e Capital de Risco (`settings.matriz.capital_risco`, padrão BITC11; teto 5% do patrimônio; gatilho de corte a −20% vs PM; realização de 33% a +50%). A Base não financia o Capital de Risco: ele sai da fila de aportes.
+- **Margem de segurança na fila:** em FIIs, bancos e energia, ativo acima do teto Bazin (zona espera) vai para trás.
+- Alertas e relatório mostram o peso de cada balde e os gatilhos; Pelotões ganham o selo CAPITAL DE RISCO.
+
 ## Novidades da 2.14 · Fala completa e objetiva
 
 - O Manuel não para mais no meio: falas longas são divididas em partes de frases completas (até ~450 caracteres) e tocadas em sequência — voz Gemini (busca a próxima parte enquanto a atual toca), Android nativo (parte a parte) e navegador. Acabou o corte em 900 caracteres.

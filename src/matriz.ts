@@ -18,6 +18,12 @@ export interface Matriz {
   marcos: number[]; meta_mensal: number; dy_alvo: number;
   taxa_rf_anual: number;   // CDI/Selic bruta (% a.a.) para estimar o rendimento da renda fixa
   ir_rf: number;           // IR sobre o rendimento (%)
+  // Axiomas de Zurique: dois baldes que nunca misturam regras
+  capital_risco: string[]; // tickers do Capital de Risco/Oportunidade (o resto é Base Patrimonial)
+  risco_teto: number;      // % máximo do patrimônio no Capital de Risco
+  risco_stop: number;      // % vs PM: abaixo disto, gatilho de corte da perda (só no Capital de Risco)
+  risco_realizar: number;  // % vs PM: acima disto, realizar parte do lucro
+  risco_fracao: number;    // % da posição a realizar quando o gatilho de lucro dispara
 }
 
 export const MATRIZ_PADRAO: Matriz = {
@@ -33,6 +39,7 @@ export const MATRIZ_PADRAO: Matriz = {
   congelados: [],   // descongelados em 26/11/2026: BBAS3 e BITC11 voltam à fila dos seus blocos
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
   taxa_rf_anual: 13.75, ir_rf: 15,
+  capital_risco: ['BITC11'], risco_teto: 5, risco_stop: -20, risco_realizar: 50, risco_fracao: 33,
 };
 
 /** Magic Number só vale para FIIs e pagadores maduros (bancos, energia). Nunca para crescimento. */
@@ -55,7 +62,7 @@ export function blocoDe(ticker: string, m: Matriz, info?: { tipo?: string | null
   return 'crescimento';
 }
 
-export interface PosicaoM { ticker: string; valor: number; preco: number; preco_medio: number; var_dia: number | null; tipo?: string | null; setor?: string | null; qtd: number }
+export interface PosicaoM { ticker: string; valor: number; preco: number; preco_medio: number; var_dia: number | null; tipo?: string | null; setor?: string | null; qtd: number; zona?: string | null }
 
 export interface BlocoStatus {
   id: BlocoId; nome: string; valor: number; peso: number; alvo: number; teto: number; minimo?: number;
@@ -93,7 +100,7 @@ export interface Ordem {
   bloco_alvo: BlocoId | null;
   sobra_para_rf: number;                                       // troco que não compra cota inteira vai para RF
   destinos: number;
-  fila: { bloco: BlocoId; distancia_pp: number; candidatos: { ticker: string; desconto_pm: number; var_dia: number | null; preco: number; fomo: boolean }[] }[];
+  fila: { bloco: BlocoId; distancia_pp: number; candidatos: { ticker: string; desconto_pm: number; var_dia: number | null; preco: number; fomo: boolean; sem_margem?: boolean }[] }[];
   bloqueios: string[];                                         // o que as travas impediram e por quê
 }
 
@@ -127,7 +134,8 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
 
   const fila: Ordem['fila'] = filaBlocos.map(({ b, dist }) => {
     const def = m.blocos.find(x => x.id === b.id)!;
-    let tks = [...new Set([...b.tickers, ...(pulverizacao ? [] : def.tickers)])].filter(t => !m.congelados.includes(t));
+    // Base Patrimonial não financia o Capital de Risco (baldes separados)
+    let tks = [...new Set([...b.tickers, ...(pulverizacao ? [] : def.tickers)])].filter(t => !m.congelados.includes(t) && !m.capital_risco.includes(t));
     if (pulverizacao) tks = tks.filter(t => naCarteira.has(t));
     if (b.id === 'fiis') {   // 10% tijolo + 10% papel: o sub-bloco mais atrasado na frente
       const pt = antes.fii_sub?.tijolo ?? 0, pp = antes.fii_sub?.papel ?? 0;
@@ -138,18 +146,22 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
       const p = pos.find(x => x.ticker === t);
       const preco = precos[t] ?? p?.preco ?? 0;
       const desconto = p?.preco_medio ? r2((preco / p.preco_medio - 1) * 100) : 0;
-      return { ticker: t, desconto_pm: desconto, var_dia: p?.var_dia ?? null, preco, fomo: (p?.var_dia ?? 0) > m.anti_fomo_var };
+      // margem de segurança: pagador de dividendos acima do teto Bazin (zona espera) vai para trás
+      const semMargem = BLOCOS_DIVIDENDO.includes(b.id) && p?.zona === 'espera';
+      return { ticker: t, desconto_pm: desconto, var_dia: p?.var_dia ?? null, preco, fomo: (p?.var_dia ?? 0) > m.anti_fomo_var, sem_margem: semMargem };
     }).filter(c => c.preco > 0);
     // anti-FOMO: sem alta >2% no dia na frente; depois abaixo do PM (mais descontado primeiro); depois em correção no dia
     const fiiOrdem = b.id === 'fiis' ? new Map(tks.map((t, i) => [t, i])) : null;
     candidatos.sort((a, z) =>
       Number(a.fomo) - Number(z.fomo)
+      || Number(a.sem_margem) - Number(z.sem_margem)
       || (fiiOrdem ? (fiiOrdem.get(a.ticker)! - fiiOrdem.get(z.ticker)!) : 0)
       || Number(z.desconto_pm < 0) - Number(a.desconto_pm < 0)
       || a.desconto_pm - z.desconto_pm
       || (a.var_dia ?? 0) - (z.var_dia ?? 0));
     return { bloco: b.id, distancia_pp: dist, candidatos };
   });
+  for (const f of fila) for (const c of f.candidatos) if (c.sem_margem && !c.fomo && f.candidatos.some(o => !o.sem_margem)) bloqueios.push(`${c.ticker} acima do teto Bazin: sem margem de segurança, vai para trás.`);
   for (const f of fila) for (const c of f.candidatos) if (c.fomo && f.candidatos.some(o => !o.fomo)) bloqueios.push(`${c.ticker} subiu ${c.var_dia?.toLocaleString('pt-BR')}% hoje: fora da frente (anti-FOMO).`);
   const congeladosNaFila = antes.blocos.flatMap(b => b.tickers).filter(t => m.congelados.includes(t));
   if (congeladosNaFila.length) bloqueios.push(`${congeladosNaFila.join(' e ')}: congelado${congeladosNaFila.length > 1 ? 's' : ''} individualmente (sem aporte, sem venda).`);
@@ -192,7 +204,7 @@ export function radarEscala(rendaMes: number, m: Matriz, aporteMensal = 0, dy = 
 
 export interface LugarFila {
   ticker: string; posicao: number; bloco: BlocoId;
-  grupo: 'proxima' | 'fila' | 'no_alvo' | 'bloco_congelado' | 'ativo_congelado';
+  grupo: 'proxima' | 'fila' | 'no_alvo' | 'bloco_congelado' | 'ativo_congelado' | 'capital_risco';
   motivo: string;
 }
 
@@ -224,6 +236,7 @@ export function filaCompleta(pos: PosicaoM[], caixa: number, rf: number, m: Matr
   for (const b of ordemBlocos) for (const { p, desconto, fomo } of intra(b)) {
     const pp = b.distancia_pp.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const dTxt = `${desconto < 0 ? '' : '+'}${desconto.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs PM${fomo ? ` · alta de ${p.var_dia?.toLocaleString('pt-BR')}% hoje (anti-FOMO)` : ''}`;
+    if (m.capital_risco.includes(p.ticker)) { const r = avaliarRisco(p, m, precos); congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'capital_risco', motivo: `Capital de Risco (fora da fila da Base) · ${r.texto}` }); continue; }
     if (m.congelados.includes(p.ticker)) { congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'ativo_congelado', motivo: 'ativo congelado: sem aporte, sem venda' }); continue; }
     if (b.status === 'congelado') { congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'bloco_congelado', motivo: `${nome(b.id)} em ${b.peso.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% (teto ${b.teto}%): sem aporte; proventos vão para a fila` }); continue; }
     out.push({ ticker: p.ticker, bloco: b.id, grupo: b.status === 'no_alvo' ? 'no_alvo' : 'fila',
@@ -265,4 +278,29 @@ export function alvosIndividuais(pos: PosicaoM[], m: Matriz): Record<string, { a
     for (const t of membros) out[t] = { alvo: r2(b.alvo / membros.length), bloco: b.id };
   }
   return out;
+}
+
+/** Capital de Risco (Zurique): corta a perda pequena e realiza parte do lucro na meta. A Base Patrimonial nunca usa isto. */
+export function avaliarRisco(p: PosicaoM, m: Matriz, precos: Record<string, number> = {}) {
+  const preco = precos[p.ticker] ?? p.preco;
+  const vsPm = p.preco_medio ? r2((preco / p.preco_medio - 1) * 100) : 0;
+  const fmt = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  if (vsPm <= m.risco_stop) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'corte' as const,
+    texto: `${fmt(vsPm)} vs PM: gatilho de corte (${m.risco_stop}%) atingido — revisar a tese hoje; se ela não se sustenta com fatos novos, encerrar a posição e aceitar a perda pequena` };
+  if (vsPm >= m.risco_realizar) return { ticker: p.ticker, vs_pm: vsPm, gatilho: 'realizar' as const,
+    texto: `${fmt(vsPm)} vs PM: meta atingida — realizar ${m.risco_fracao}% da posição` };
+  return { ticker: p.ticker, vs_pm: vsPm, gatilho: null, texto: `${fmt(vsPm)} vs PM · corte em ${m.risco_stop}% · realização parcial em +${m.risco_realizar}%` };
+}
+
+/** Os dois baldes: peso de cada um e os gatilhos do Capital de Risco. */
+export function baldes(pos: PosicaoM[], caixa: number, rf: number, m: Matriz, precos: Record<string, number> = {}) {
+  const pat = pos.reduce((s, p) => s + p.valor, 0) + caixa + rf;
+  const risco = pos.filter(p => p.qtd > 0 && m.capital_risco.includes(p.ticker));
+  const vRisco = risco.reduce((s, p) => s + p.valor, 0);
+  const pesoRisco = pat ? r2(vRisco / pat * 100) : 0;
+  return {
+    base: { valor: r2(pat - vRisco), peso: r2(100 - pesoRisco) },
+    risco: { valor: r2(vRisco), peso: pesoRisco, teto: m.risco_teto, acima_do_teto: pesoRisco > m.risco_teto, tickers: risco.map(p => p.ticker) },
+    gatilhos: risco.map(p => avaliarRisco(p, m, precos)),
+  };
 }

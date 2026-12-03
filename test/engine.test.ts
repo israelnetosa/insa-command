@@ -212,3 +212,15 @@ test('alvos individuais: MXRF11 e BTLG11 com 10% cada; demais blocos divididos e
   assert.equal(a.CMIG4.alvo, 6.67);                                     // energia: 20% ÷ 3
   assert.equal(a.WEGE3.alvo, 5);                                        // crescimento: 20% ÷ 4
 });
+
+test('Zurique: BITC11 é Capital de Risco, fica fora da fila da Base e tem gatilho de corte', async () => {
+  const { baldes, filaCompleta } = await import('../src/matriz.ts');
+  const b = baldes(REAL, 10.1, 387.91, MZ);
+  assert.deepEqual(b.risco.tickers, ['BITC11']);
+  assert.equal(b.gatilhos[0].gatilho, null);                  // 59,81 vs 66,91 = −10,6%: ainda acima do corte de −20%
+  const caiu = REAL.map(p => p.ticker === 'BITC11' ? { ...p, preco: 50, valor: 100 } : p);
+  assert.equal(baldes(caiu, 10.1, 387.91, MZ).gatilhos[0].gatilho, 'corte');
+  const o = ordemAporte(REAL, 10.1, 387.91, 5000, { ...MZ, congelados: [] });
+  assert.ok(!o.fila.flatMap(f => f.candidatos.map(c => c.ticker)).includes('BITC11'));
+  assert.equal(filaCompleta(REAL, 10.1, 387.91, MZ, o).find(x => x.ticker === 'BITC11')?.grupo, 'capital_risco');
+});
