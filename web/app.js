@@ -488,6 +488,8 @@ function plano() {
       <div class="card"><h2>Regras de engajamento</h2><ol style="padding-left:18px;margin:0">${s.regras.map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
       <div class="card"><h2>Conselho · 5 lentes</h2>${s.lentes.map(l => `<p style="margin:0 0 10px"><b>${esc(l.nome)}</b> <span class="tag">${l.peso}%</span><br><span class="faint">${esc(l.papel)} — ${esc(l.regra)}</span></p>`).join('')}</div>
     </section>
+    ${(s.mestres || []).length ? `<section class="card"><h2>Conselho de Mestres</h2><p class="faint" style="margin-top:-4px">O que cada mestre ensina e onde isso já é regra no motor — para decidir pelos fundamentos, não pelo barulho do mercado.</p>
+      <div class="grid g2 mestres">${s.mestres.map(m => `<div class="mestre"><b>${esc(m.nome)}</b> <span class="tag">${esc(m.escola)}</span><p>${esc(m.ensina)}</p><p class="faint">No app: ${esc(m.no_app)}</p></div>`).join('')}</div></section>` : ''}
     <section class="card"><h2>Conselho ampliado · 4 pilares</h2><p class="faint" style="margin-top:-4px">Somam-se às 5 lentes e às regras de engajamento: nada foi substituído. O Manuel cita a lente ou o pilar que sustenta cada decisão; em conflito, vale a regra que mais protege o capital.</p>
       <div class="grid g2">${PILARES.map(([n, o, r]) => `<p style="margin:0 0 10px"><b>${n}</b> <span class="tag">${o}</span><br><span class="faint">${r}</span></p>`).join('')}</div>
       <p class="faint">Baldes: <b>Base Patrimonial</b> (matriz 5x20, nunca vende no prejuízo) · <b>Capital de Risco</b> (${esc((s.baldes?.risco?.tickers || []).join(', ') || '—')}: tese escrita, orçamento de 5% do aporte, teto 5%, revisão a −20%, corte a −50%, realização de 1/3 a +50%).</p></section>
