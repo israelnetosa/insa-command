@@ -709,3 +709,10 @@ body.falando .parar-voz { display: inline-grid !important; }
   /* a aba do Manuel não cobre o título da tela */
   main#conteudo { padding-top: 26px; }
 }
+@media (max-width: 820px) {
+  /* avisos aparecem no topo, longe da caixa de mensagem e das abas */
+  .toast { bottom: auto; top: calc(var(--topo-app, 70px) + 8px); }
+  /* rosto compacto: o texto da conversa nunca passa por baixo do rótulo */
+  .avatar-console.compacto { margin-bottom: 10px; box-shadow: 0 10px 14px -6px #03080f; }
+  .avatar-console.compacto .rosto-topo { bottom: 4px; }
+}
