@@ -16,6 +16,14 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.20 · UX no celular
+
+- **Console do Manuel com uma rolagem só:** a conversa não tem mais caixa rolando dentro da página; a caixa de mensagem fica presa logo acima das abas, cresce com o texto (até 140px) e tem botões de 48px.
+- **Fala objetiva que termina:** "ouvir" lê a resposta original (não o texto da tela); relatórios longos viram resumo falado (seções + veredito, "o detalhe completo está no console"); o microfone não reabre entre partes do áudio; botão ■ aparece só enquanto o Manuel fala.
+- **Legibilidade:** fonte mínima 11px (antes 59–116 elementos abaixo de 12px por tela), balões 15px, telemetria atenuada atrás do console, alvos de toque ≥44px.
+- **Sem sobreposições:** a aba de puxar não cobre títulos, avisos aparecem no topo (longe da caixa de mensagem) e o rosto compacto fica separado da conversa.
+- **Relatório mais curto:** radar mostra só os 2 próximos marcos + a meta de R$ 20 mil/mês.
+
 ## Novidades da 2.19 · Conselho de Mestres
 
 - `src/mestres.ts` compila os mestres — Luiz Barsi, Décio Bazin, Warren Buffett, Benjamin Graham, Charlie Munger, Peter Lynch, John Bogle, Morgan Housel, Ray Dalio, Jim Simons, Fora da Curva e Max Gunther (Axiomas de Zurique) — com o que cada um ensina e a regra do app que já aplica o ensinamento.
