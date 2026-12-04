@@ -716,3 +716,32 @@ body.falando .parar-voz { display: inline-grid !important; }
   .avatar-console.compacto { margin-bottom: 10px; box-shadow: 0 10px 14px -6px #03080f; }
   .avatar-console.compacto .rosto-topo { bottom: 4px; }
 }
+/* 2.21 · resposta resumida, operação rápida, cockpit em modo leitura */
+.resumo-resposta { border-left: 2px solid var(--holo, #48e5ff); padding-left: 10px; }
+.detalhe-resposta { margin-top: 10px; }
+.detalhe-resposta > summary, .painel-completo > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--holo, #48e5ff); font-weight: 600; list-style: none; }
+.detalhe-resposta > summary::before, .painel-completo > summary::before { content: '▸'; transition: transform .2s; }
+.detalhe-resposta[open] > summary::before, .painel-completo[open] > summary::before { transform: rotate(90deg); }
+.detalhe-resposta[open] > summary { margin-bottom: 6px; }
+.painel-completo { margin-top: 14px; }
+.painel-completo > summary { padding: 10px 14px; border: 1px solid rgba(72,229,255,.3); border-radius: 12px; background: rgba(4,18,28,.6); }
+.painel-completo[open] > summary { margin-bottom: 14px; }
+.painel-completo > * + * { margin-top: 14px; }
+.nucleo.modo-leitura { grid-template-columns: 1fr; }
+.nucleo.modo-leitura .leituras { grid-template-columns: 1fr 1fr; gap: 10px; }
+.nucleo.modo-leitura .kpi .faint, .nucleo.modo-leitura .kpi-quebra { font-size: 12px; }
+@media (max-width: 380px) { .nucleo.modo-leitura .leituras { grid-template-columns: 1fr; } }
+.chip-op { border-color: var(--ouro, #ffb347) !important; color: var(--ouro, #ffb347) !important; font-weight: 700; }
+.op-rapida { display: grid; grid-template-columns: 1.2fr .8fr 1fr; gap: 8px; padding: 10px; border: 1px solid rgba(255,179,71,.4); border-radius: 12px; background: rgba(4,18,28,.95); margin-bottom: 8px; }
+.op-rapida[hidden], .composer[hidden] { display: none !important; }
+.op-rapida label { display: grid; gap: 4px; font-size: 12px; color: var(--muted, #9fb3c8); }
+.op-rapida input:not([type=radio]) { min-height: 48px; font-size: 17px; width: 100%; box-sizing: border-box; }
+.op-tipo { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.op-tipo label { display: block; }
+.op-tipo input { position: absolute; opacity: 0; pointer-events: none; }
+.op-tipo span { display: flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid rgba(72,229,255,.3); border-radius: 10px; font-size: 15px; font-weight: 600; color: var(--text, #e6f1ff); }
+.op-tipo input:checked + span { background: rgba(72,229,255,.18); border-color: var(--holo, #48e5ff); }
+.op-tipo input[value=vendi]:checked + span { background: rgba(255,120,120,.15); border-color: #ff7b7b; }
+.op-acoes { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; }
+.op-acoes .btn { min-height: 44px; }
+.op-nota { grid-column: 1 / -1; margin: 0; font-size: 12px; }
