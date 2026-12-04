@@ -739,7 +739,7 @@ async function liveTick(forcar) {
   const L = LIVE, t = L.totais, pg = L.pregao;
   const flash = (r) => { const p = prev.get(r.ticker); return p == null || r.preco == null || p === r.preco ? '' : r.preco > p ? 'flash-up' : 'flash-down'; };
   el.innerHTML = `
-    <div class="livebar">
+    <details class="sessao"><summary><i class="dot ${semChave ? '' : 'on'}"></i> ${semChave ? 'sem IA' : esc(ativo)} · hoje ${c.uso.locais || 0} locais · IA ${c.uso.chamadas}/${c.config.limite_diario}<span class="faint"> · sessão</span></summary><div class="livebar">
       <span class="chip ${pg.aberto ? 'open' : ''}"><i class="dot ${pg.aberto ? 'on' : 'late'}"></i>${pg.aberto ? 'Pregão aberto' : 'Pregão fechado'}</span>
       <span class="faint">${pg.evento === 'fechamento' ? 'fecha' : 'abre'} em ${dur(pg.em - L.agora)} · ${new Date(pg.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit' })} (Brasília)</span>
       <span class="faint" style="margin-left:auto">atualizado ${new Date(L.agora).toLocaleTimeString('pt-BR')}</span>
@@ -904,6 +904,7 @@ function cartaoProposta(p) {
       <div class="actions"><button class="btn sm" data-conf="${p.id}">Confirmar e gravar</button><button class="btn ghost sm" data-rec="${p.id}">Recusar</button></div>` : ''}
   </div>`;
 }
+const FALAS = new Map(); let FALA_SEQ = 0;   // texto original de cada mensagem para o botão "ouvir"
 function bolha(m) {
   if (m.papel === 'usuario') return `<div class="msg eu"><div class="balao">${md(m.texto)}</div></div>`;
   const meta = m.meta || {};
@@ -916,7 +917,7 @@ function bolha(m) {
     ${props.map(cartaoProposta).join('')}
     ${(meta.fontes || []).length ? `<div class="fontes"><span class="faint">Fontes:</span> ${meta.fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>`).join(' · ')}</div>` : ''}
     <div class="rodape faint">${meta.local ? '<span class="tag ataque">motor local</span> ' : ''}${esc(meta.local ? '' : meta.provedor || '')}${meta.local ? '' : meta.modelo ? ' · ' + esc(meta.modelo) : ''}${tok ? ' · ' + tok : ''}
-      <button class="linkbtn" data-falar="${m.id ?? ''}" title="Ouvir">🔊 ouvir</button></div>
+      <button class="linkbtn ouvir" data-falar="${(FALAS.set(++FALA_SEQ, m.texto), FALA_SEQ)}" title="Ouvir">🔊 ouvir</button></div>
   </div></div>`;
 }
 const HOLO = `<svg class="holo" id="holo" viewBox="0 0 200 200" aria-hidden="true">
@@ -941,6 +942,7 @@ const AUDIO_CACHE = new Map();   // mesma fala tocada de novo não gasta outra c
 function falar(texto, botao, { tela = false } = {}) {
   pararFala();
   const minhaGeracao = FALA_GERACAO;
+  marcarFalando(true);
   const cfg = CONV?.config || {};
   const ouvir = paraOuvir(texto);          // relatório de 4 seções → versão falada objetiva; o texto completo fica na tela
   const limpo = paraFala(ouvir);
@@ -948,7 +950,7 @@ function falar(texto, botao, { tela = false } = {}) {
   VOZ.ultimaFala = String(ouvir);
   setTimeout(() => rostoAberto()?.dados?.(dadosDaFala(texto)), 0);
   const rosto = tela && pref('rosto') ? abrirRostoManuel() : rostoAberto();
-  if (cfg.voz_motor === 'desligada') { rosto?.legenda(ouvir); return; }
+  if (cfg.voz_motor === 'desligada') { rosto?.legenda(ouvir); marcarFalando(false); return; }
   if (botao) { botao.disabled = true; botao.dataset.rotuloOriginal ??= botao.textContent; botao.textContent = '⏳ carregando…'; }
   const restaurarBotao = () => { if (botao) { botao.disabled = false; botao.textContent = botao.dataset.rotuloOriginal; } };
   // fala longa: em partes de frases completas, tocadas em sequência (nenhum motor corta no meio)
@@ -966,7 +968,7 @@ function falar(texto, botao, { tela = false } = {}) {
       return pronto;
     };
     const tocar = (k) => {
-      if (minhaGeracao !== FALA_GERACAO || k >= partes.length) { if (k >= partes.length) { holoEstado(null); rostoAberto()?.calar(); } return; }
+      if (minhaGeracao !== FALA_GERACAO || k >= partes.length) { if (k >= partes.length) { holoEstado(null); rostoAberto()?.calar(); marcarFalando(false); } return; }
       const p = partes[k];
       if (k + 1 < partes.length) pedir(partes[k + 1]);   // já busca a próxima enquanto esta toca
       pedir(p).then(u => {
@@ -1008,8 +1010,20 @@ function partesDeFala(t) {
   return out;
 }
 /** Relatórios de 4 seções viram uma fala objetiva; o resto é falado inteiro. */
-function paraOuvir(texto) { return /^##\s/m.test(String(texto || '')) ? resumoFalado(texto) : String(texto || ''); }
+function paraOuvir(texto) {
+  const t = String(texto || '');
+  if (/^##\s*1\.\s*Status do Núcleo/m.test(t)) return resumoFalado(t);          // leitura/aporte: a fala objetiva da matriz
+  const frases = (x, n) => (x.replace(/\*\*/g, '').replace(/^[-•]\s*/gm, '').replace(/\s+/g, ' ').match(/[^.!?]+[.!?]+(?=\s|$)|[^.!?]+$/g) || []).slice(0, n).join(' ').trim();
+  if (/^##\s/m.test(t)) {   // protocolo ou outro relatório: a conclusão de cada seção, com o veredito
+    const sec = t.split(/^##\s*/m).filter(Boolean).map(b => { const [h, ...c] = b.split('\n'); return { h: h.replace(/^\d+\.\s*/, '').trim(), c: c.join('\n').trim() }; });
+    const ver = (t.match(/Veredito do Board[^\n]*/i) || [''])[0].replace(/\*\*/g, '');
+    const fala = sec.slice(0, 4).map(x => `${x.h}: ${frases(x.c, 1)}`).join(' ');
+    return (fala + (ver && !fala.includes(ver) ? ' ' + ver : '')).slice(0, 900) + ' O detalhe completo está no console.';
+  }
+  return t.length > 650 ? frases(t, 4) + ' O resto está no console.' : t;
+}
 /** Voz do aparelho em sequência: nativa (Android) parte a parte; navegador encadeia sozinho. */
+function marcarFalando(sim) { VOZ.falando = sim; document.body.classList.toggle('falando', !!sim); }
 async function falarPartesAparelho(partes, geracao) {
   const T = TTS_NATIVO();
   if (!T) { const todo = partes.map(p => p.legivel).join(' '); rostoAberto()?.falar(paraFala(todo), { porPalavra: true, legivel: todo, mede: (c) => paraFala(c).length }); falarAparelho(paraFala(todo)); return; }
@@ -1018,6 +1032,7 @@ async function falarPartesAparelho(partes, geracao) {
     rostoAberto()?.falar(p.limpo, { porPalavra: true, legivel: p.legivel, mede: (c) => paraFala(c).length });
     await falarNativo(T, p.limpo, { ultimaParte: p === partes[partes.length - 1] });
   }
+  if (geracao === FALA_GERACAO) marcarFalando(false);
 }
 // Voz do aparelho: uma fala só (sem picotar por linha), voz masculina pt-BR quando existir, ritmo natural
 /* Android: o WebView não tem voz (speechSynthesis fica mudo), então fala pelo motor de voz do próprio telemóvel */
@@ -1071,11 +1086,11 @@ function falarAparelho(texto) {
     u.onboundary = (e) => rostoAberto()?.posicao(ini + (e.charIndex || 0));
     u.voice = voz; u.lang = 'pt-BR'; u.rate = 1; u.pitch = voz && /antonio|daniel|ptd|male|masculin/i.test(voz.name) ? 1 : 0.85;
     if (k === 0) u.onstart = () => holoEstado('falando');
-    if (k === blocos.length - 1) u.onend = u.onerror = () => { holoEstado(null); rostoAberto()?.calar(); };
+    if (k === blocos.length - 1) u.onend = u.onerror = () => { holoEstado(null); rostoAberto()?.calar(); marcarFalando(false); };
     speechSynthesis.speak(u);
   });
 }
-function pararFala() { FALA_GERACAO++; try { speechSynthesis.cancel(); } catch {} try { TTS_NATIVO()?.stop(); } catch {} if (AUDIO) { AUDIO.pause(); AUDIO = null; } holoEstado(null); rostoAberto()?.calar(); }
+function pararFala() { marcarFalando(false); FALA_GERACAO++; try { speechSynthesis.cancel(); } catch {} try { TTS_NATIVO()?.stop(); } catch {} if (AUDIO) { AUDIO.pause(); AUDIO = null; } holoEstado(null); rostoAberto()?.calar(); }
 
 // ───────── voz: ouvir o Comandante, o rosto em tela cheia e o cumprimento diário ─────────
 const VOZ = { aguardando: null, prop: null, ouvindo: null };
@@ -1124,7 +1139,7 @@ async function processarFala(falado) {
 /** Conversa por voz sem tocar: quando o Manuel termina a pergunta, abre o microfone de novo uma vez. */
 function ouvirDepoisDeFalar() {
   const esperar = () => {
-    const falando = (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking));
+    const falando = VOZ.falando || (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking));
     if (falando) return setTimeout(esperar, 250);
     if (!rostoAberto() || VOZ.ouvindo) return;
     setTimeout(async () => {
@@ -1232,8 +1247,8 @@ function fecharSeOcioso() {
   clearTimeout(VOZ.ocioso);
   const checar = () => {
     const r = rostoAberto(); if (!r) return;
-    if (r.embutido) { const ocupado = (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking)) || VOZ.ouvindo || VOZ.aguardando || VOZ.prop; if (ocupado) VOZ.ocioso = setTimeout(checar, 3000); else retomarEscuta(); return; }
-    const falando = (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking)) || VOZ.ouvindo;
+    if (r.embutido) { const ocupado = VOZ.falando || (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking)) || VOZ.ouvindo || VOZ.aguardando || VOZ.prop; if (ocupado) VOZ.ocioso = setTimeout(checar, 3000); else retomarEscuta(); return; }
+    const falando = VOZ.falando || (AUDIO && !AUDIO.paused) || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking)) || VOZ.ouvindo;
     if (falando || VOZ.aguardando || VOZ.prop) { VOZ.ocioso = setTimeout(checar, 3000); return; }
     r.fechar();
   };
@@ -1275,6 +1290,7 @@ function puxaManuel(rotaAtual) {
     }
   }
   PUXA.style.top = (document.getElementById('hudtop')?.offsetHeight || 0) + 'px';   // pendurada logo abaixo da barra do topo
+  const tabs = document.querySelector('nav.tabs'); if (tabs) document.documentElement.style.setProperty('--tabs-h', (getComputedStyle(tabs).display === 'none' ? 0 : tabs.offsetHeight) + 'px');
   PUXA.hidden = rotaAtual === 'manuel' || !pref('rosto');   // no console o Manuel já está na tela
 }
 async function abrirTerminal() {
@@ -1301,7 +1317,7 @@ function tocarAvatar(tipo) {
   if (podeOuvir()) { atenderChamada(); return; }
   r.legenda('Escreva abaixo ou toque duas vezes para a leitura do dia.');
 }
-const FALA_ATIVA = () => !!AUDIO || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking));
+const FALA_ATIVA = () => !!VOZ.falando || !!AUDIO || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking));
 
 /* ───── 7 · dados holográficos: o que ele cita aparece ao redor do rosto ───── */
 function dadosDaFala(texto) {
@@ -1374,7 +1390,7 @@ function resumoFalado(texto) {
   const pat = achar(sec['1'], /^Patrim/); if (pat) out.push(fim(semParen(pat).replace('Patrimônio total:', 'Patrimônio de')));
   const cx = achar(sec['1'], /^Caixa\/RF/); if (cx) { const m = cx.match(/([\d,]+)%.*?(VERDE|VERMELHO)/); if (m) out.push(m[2] === 'VERDE' ? `Caixa e renda fixa em ${m[1]}%, dentro do mínimo.` : `Caixa e renda fixa em ${m[1]}%, abaixo do mínimo: trava de caixa ativa.`); }
   const dia = achar(sec['1'], /^Resultado do dia/); if (dia) out.push(fim(dia.replace(/:\s*-R\$/, ': menos R$').replace(/:\s*\+R\$/, ': mais R$')));
-  const ren = achar(sec['1'], /^Renda passiva|^Renda mensal/); if (ren) out.push(fim(semParen(ren).split(' · ')[0].replace(/^Renda passiva mensal:|^Renda mensal estimada:/, 'Renda passiva de') + ' por mês'));
+  const ren = achar(sec['1'], /^Renda passiva|^Renda mensal/); if (ren) out.push(fim(semParen(ren).split(' · ')[0].replace(/\/mês/g, '').replace(/^Renda passiva mensal:|^Renda passiva:|^Renda mensal estimada:/, 'Renda passiva de') + ' por mês'));
   const al = (sec['2'] || []).filter(l => !/^Nenhum|^Liquidez|^Anti-FOMO/.test(l)).map(l => semParen(l.split(/:\s|\s—\s/)[0]) + (/CONGELADO/.test(l) ? ', congelado para aportes' : '')).slice(0, 2);
   if (al.length) out.push('Alerta: ' + al.join('; ') + '.');
   const ord = (sec['3'] || []).filter(l => /→/.test(l)).map(l => {
@@ -1434,21 +1450,27 @@ async function manuel() {
       <span class="faint">pesquisa: ${c.chaves.gemini ? 'Gemini + Google Search' : 'indisponível (sem chave Gemini)'}</span>
       <span class="faint">hoje: ${c.uso.locais || 0} locais (0 tokens) · IA ${c.uso.chamadas}/${c.config.limite_diario} · ${((c.uso.entrada + c.uso.saida) / 1000).toFixed(1)}k/${Math.round((c.config.limite_tokens || 150000) / 1000)}k tokens</span>
       <span class="faint" style="margin-left:auto">voz: ${esc({ windows: 'do aparelho', gemini: 'J.A.R.V.I.S. · ' + (c.config.voz_nome || 'Charon'), desligada: 'desligada' }[c.config.voz_motor])}</span>
-      <button class="btn ghost sm" id="parar">Parar voz</button><button class="btn ghost sm" id="limpar">Limpar conversa</button>
-    </div>
+      <button class="btn ghost sm" id="limpar">Limpar conversa</button>
+    </div></details>
     <div class="console">
       <div id="thread" class="thread" aria-live="polite">${c.mensagens.length ? c.mensagens.map(bolha).join('') : `<div class="empty"><p>Pergunte sobre a carteira, peça uma simulação ou informe uma operação. Tudo o que for gravado passa pela sua confirmação.</p></div>`}</div>
-      <div class="atalhos">${['Leitura do dia', 'Onde aplico R$ 500?', 'Zona de ataque', 'Magic Number', 'Quando chego no próximo marco?', 'Renda do mês', 'ia: notícias e proventos anunciados do BTLG11'].map(a => `<button class="chipbtn" data-atalho="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+      <div class="doca-msg">
+      <div class="atalhos">${['Leitura do dia', 'Onde aplico R$ 500?', 'Renda do mês', 'Próximo marco', 'Zona de ataque', 'Magic Number'].map(a => `<button class="chipbtn" data-atalho="${esc(a)}">${esc(a)}</button>`).join('')}</div>
       <form id="cf" class="composer"><label class="sr" for="ct">Mensagem</label>
-        <textarea id="ct" name="t" rows="2" maxlength="4000" placeholder="Ex.: comprei 3 BTLG11 a 97,80 · onde aplico R$ 500? · ia: pergunta aberta"></textarea>
-        ${podeOuvir() ? '<button type="button" class="mic" id="micc" aria-label="Segure para falar com o Manuel" title="Segure para falar">🎙</button>' : ''}<button class="btn">Enviar</button></form>
-      <p class="faint">Perguntas de dado puro (leitura, zona, Magic Number, marcos, renda, um ativo) o próprio app responde na hora, 0 tokens. O resto — opinião, sugestão, cenário, bate-papo — já vai para a IA sozinho; o prefixo <b>ia:</b> só força a IA mesmo quando a pergunta parece simples.</p>
-      <p class="faint">M.A.N.U.E.L. analisa e organiza; não envia ordens nem é recomendação de investimento. Lançamentos só entram no razão com o seu clique.</p>
+        <textarea id="ct" name="t" rows="1" maxlength="4000" enterkeyhint="enter" autocomplete="off" placeholder="Pergunte ou registre…"></textarea>
+        <button type="button" class="mic parar-voz" id="parar" aria-label="Parar a voz" title="Parar a voz">■</button>
+        ${podeOuvir() ? '<button type="button" class="mic" id="micc" aria-label="Segure para falar com o Manuel" title="Segure para falar">🎙</button>' : ''}<button class="btn enviar" aria-label="Enviar">➤</button></form>
+      </div>
+      <details class="ajuda-manuel"><summary class="faint">Como o Manuel responde</summary><p class="faint">Exemplos: "comprei 3 BTLG11 a 97,80", "onde aplico R$ 500?", "ia: vale a pena BBAS3?". Perguntas de dado puro (leitura, zona, Magic Number, marcos, renda, um ativo) o próprio app responde na hora, 0 tokens. O resto — opinião, sugestão, cenário, bate-papo — já vai para a IA sozinho; o prefixo <b>ia:</b> só força a IA mesmo quando a pergunta parece simples.</p>
+      <p class="faint">M.A.N.U.E.L. analisa e organiza; não envia ordens nem é recomendação de investimento. Lançamentos só entram no razão com o seu clique.</p></details>
     </div>`);
   const th = document.getElementById('thread');
   const f = document.getElementById('cf'), ta = f.t;
   // a conversa ocupa o espaço que sobrar, para a caixa de mensagem ficar sempre visível
+  const celular = () => matchMedia('(max-width: 820px)').matches;
+  const aoFim = () => { if (celular()) { const ult = th.lastElementChild; ult?.scrollIntoView({ block: 'end' }); scrollBy(0, 12); } else th.scrollTop = th.scrollHeight; };
   const ajustar = () => { if (!document.body.contains(th)) return removeEventListener('resize', ajustar);
+    if (celular()) { th.style.maxHeight = ''; th.style.minHeight = ''; return; }
     const tabs = document.querySelector('nav.tabs'); const reserva = 12 + (tabs && getComputedStyle(tabs).display !== 'none' ? tabs.offsetHeight : 0);
     const sobra = innerHeight - f.getBoundingClientRect().bottom - reserva + th.clientHeight;
     const min = innerHeight < 500 ? 140 : 220;
@@ -1460,17 +1482,22 @@ async function manuel() {
   if (hostAv) hostAv.style.setProperty('--topo', (document.getElementById('hudtop')?.offsetHeight || 0) + 'px');
   const compactar = (sim) => { if (!av || hostAv.classList.contains('compacto') === sim) return; hostAv.classList.toggle('compacto', sim); av.enquadrar(sim ? 'rosto' : 'busto'); setTimeout(ajustar, 380); };
   th.addEventListener('scroll', () => compactar(document.activeElement === ta || th.scrollHeight - th.scrollTop - th.clientHeight > 60));
+  const rolagem = () => { if (!document.body.contains(th)) return removeEventListener('scroll', rolagem); if (celular()) compactar(scrollY > 120 || document.activeElement === ta); };
+  addEventListener('scroll', rolagem, { passive: true });
+  // caixa de texto cresce com o texto (até ~5 linhas)
+  const crescer = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
+  ta.addEventListener('input', crescer);
   ta.addEventListener('focus', () => { compactar(true); av?.olharPara(ta, 2500); });
-  ta.addEventListener('blur', () => setTimeout(() => compactar(th.scrollHeight - th.scrollTop - th.clientHeight > 60), 150));
+  ta.addEventListener('blur', () => setTimeout(() => compactar(celular() ? scrollY > 120 : th.scrollHeight - th.scrollTop - th.clientHeight > 60), 150));
   ta.addEventListener('input', () => av?.olharPara(ta, 1800));
   ajustar(); addEventListener('resize', ajustar);
-  th.scrollTop = th.scrollHeight;
+  if (celular()) th.scrollTop = 0; else th.scrollTop = th.scrollHeight;
   const enviar = async (texto) => {
     texto = texto.trim(); if (!texto) return;
-    const b = f.querySelector('button'); b.disabled = true; ta.value = '';
+    const b = f.querySelector('.enviar'); b.disabled = true; ta.value = ''; ta.style.height = '';
     th.querySelector('.empty')?.remove();
     th.insertAdjacentHTML('beforeend', bolha({ papel: 'usuario', texto }) + `<div class="msg ele pensando" id="pens"><div class="avatar">${EMBLEM}</div><div class="balao"><span class="dots"><i></i><i></i><i></i></span> analisando a carteira…</div></div>`);
-    th.scrollTop = th.scrollHeight; holoEstado('pensando'); av?.pensar(true);
+    aoFim(); holoEstado('pensando'); av?.pensar(true);
     try {
       const r = await api('/api/manuel/mensagem', { method: 'POST', body: { texto } });
       av?.pensar(false);
@@ -1481,25 +1508,25 @@ async function manuel() {
       CONV.uso.chamadas++;
       document.getElementById('pens')?.remove();
       th.insertAdjacentHTML('beforeend', bolha({ papel: 'manuel', texto: r.texto, meta: r.meta }));
-      th.scrollTop = th.scrollHeight; holoEstado(null);
+      aoFim(); holoEstado(null);
       if (CONV.config.fala_auto) falar(r.texto); else av?.olharPara(th.lastElementChild, 1800);
     } catch (e) {
       document.getElementById('pens')?.remove(); holoEstado(null); av?.pensar(false); av?.gesto('nao');
       th.insertAdjacentHTML('beforeend', `<div class="alert atencao"><div>${md(e.message)}</div></div>`);
-      th.scrollTop = th.scrollHeight;
+      aoFim();
       ta.value = texto;
     }
-    b.disabled = false; ta.focus();
+    b.disabled = false; if (!celular()) ta.focus();   // no celular o teclado não volta a cobrir a resposta
   };
   f.onsubmit = (e) => { e.preventDefault(); enviar(ta.value); };
-  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(ta.value); } });
+  ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !celular()) { e.preventDefault(); enviar(ta.value); } });
   document.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => enviar(b.dataset.atalho));
   document.getElementById('parar').onclick = pararFala;
   document.getElementById('limpar').onclick = () => limparConversa();
   ligarMic(document.getElementById('micc'));
   th.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.falar !== undefined) { const balao = t.closest('.balao'); falar(balao.innerText.replace(/🔊 ouvir[\s\S]*$/, ''), t, { tela: true }); return; }
+    if (t.dataset.falar !== undefined) { falar(FALAS.get(Number(t.dataset.falar)) ?? t.closest('.balao').innerText.replace(/🔊 ouvir[\s\S]*$/, ''), t, { tela: true }); return; }
     const id = t.dataset.conf || t.dataset.rec; if (!id) return;
     t.disabled = true;
     try {
