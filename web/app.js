@@ -1018,7 +1018,7 @@ function paraOuvir(texto) {
     const sec = t.split(/^##\s*/m).filter(Boolean).map(b => { const [h, ...c] = b.split('\n'); return { h: h.replace(/^\d+\.\s*/, '').trim(), c: c.join('\n').trim() }; });
     const ver = (t.match(/Veredito do Board[^\n]*/i) || [''])[0].replace(/\*\*/g, '');
     const fala = sec.slice(0, 4).map(x => `${x.h}: ${frases(x.c, 1)}`).join(' ');
-    return (fala + (ver && !fala.includes(ver) ? ' ' + ver : '')).slice(0, 900) + ' O detalhe completo está no console.';
+    return (fala + (ver && !fala.includes(ver) ? ' ' + ver.replace(/[.\s]*$/, '.') : '')).slice(0, 900) + ' O detalhe completo está no console.';
   }
   return t.length > 650 ? frases(t, 4) + ' O resto está no console.' : t;
 }
@@ -1290,6 +1290,7 @@ function puxaManuel(rotaAtual) {
     }
   }
   PUXA.style.top = (document.getElementById('hudtop')?.offsetHeight || 0) + 'px';   // pendurada logo abaixo da barra do topo
+  document.documentElement.style.setProperty('--topo-app', (document.getElementById('hudtop')?.offsetHeight || 70) + 'px');
   const tabs = document.querySelector('nav.tabs'); if (tabs) document.documentElement.style.setProperty('--tabs-h', (getComputedStyle(tabs).display === 'none' ? 0 : tabs.offsetHeight) + 'px');
   PUXA.hidden = rotaAtual === 'manuel' || !pref('rosto');   // no console o Manuel já está na tela
 }
