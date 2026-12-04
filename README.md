@@ -16,6 +16,12 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.21 · Menos texto, menos digitação
+
+- **Resposta resumida + "Ver detalhe completo":** respostas longas mostram na tela o mesmo resumo que o Manuel fala; o relatório inteiro fica recolhido logo abaixo.
+- **＋ Operação:** no console, Compra/Venda + ativo + cotas + preço (o preço vem preenchido com a cotação). Vira a frase "comprei 10 ITUB4 a 40,81" e segue o fluxo normal de proposta com "Confirmar e gravar".
+- **Cockpit em modo leitura (celular):** os 4 números (resultado do dia, não realizado, renda passiva, próximo marco) e a leitura da ponte no topo; anéis, ordem do mês, matriz, condições e proventos ficam em "Painel completo", que lembra se você deixou aberto.
+
 ## Novidades da 2.20 · UX no celular
 
 - **Console do Manuel com uma rolagem só:** a conversa não tem mais caixa rolando dentro da página; a caixa de mensagem fica presa logo acima das abas, cresce com o texto (até 140px) e tem botões de 48px.

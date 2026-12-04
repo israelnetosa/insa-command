@@ -284,11 +284,14 @@ function cockpit() {
     });
     return;
   }
+  const leitura = matchMedia('(max-width: 820px)').matches;   // celular: 4 números no topo, o resto recolhido
+  const completo = (() => { try { return localStorage.getItem('insa.cockpit.completo') === '1'; } catch { return false; } })();
+  const reator = `<div class="card reator"><h2>Anéis do núcleo</h2>${ophanim(s)}</div>`;
   frame('cockpit', `
     <div class="eyebrow">INSA / Centro de comando</div>
     <h1>A missão em perspectiva.</h1>
-    <div class="nucleo">
-      <div class="card reator"><h2>Anéis do núcleo</h2>${ophanim(s)}</div>
+    <div class="nucleo${leitura ? ' modo-leitura' : ''}">
+      ${leitura ? '' : reator}
       <div class="leituras">
         <div class="card kpi leitura"><div class="label">Resultado do dia</div><div class="val num ${sign(t.resultado_dia)}">${t.resultado_dia > 0 ? '+' : ''}${brl(t.resultado_dia)}</div>
           <div class="faint"><a href="#/radar">Abrir radar ao vivo</a></div></div>
@@ -302,14 +305,18 @@ function cockpit() {
           <div class="faint">faltam para ${brl(m.proximo_marco, 0)}/mês · ${nf(m.progresso_marco, 1)}% com RV + RF · meta ${brl(m.meta_mensal, 0)}</div></div>
       </div>
     </div>
+    ${leitura ? `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p></div>
+    <details class="painel-completo" id="painel-completo"${completo ? ' open' : ''}><summary>Painel completo <span class="faint">anéis · ordem do mês · matriz · condições · proventos</span></summary>${reator}` : ''}
     <section class="grid g2">
-      <div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
-        <p class="faint">Calculada no aparelho a partir da carteira e das cotações. Sem IA, instantânea. <a href="#/manuel">Abrir console M.A.N.U.E.L.</a></p></div>
+      ${leitura ? '' : `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
+        <p class="faint">Calculada no aparelho a partir da carteira e das cotações. Sem IA, instantânea. <a href="#/manuel">Abrir console M.A.N.U.E.L.</a></p></div>`}
       ${cardOrdem(s)}
     </section>
     ${cardMatriz(s)}
     ${s.alertas.length ? `<section><h2>Condições</h2>${s.alertas.map(a => `<div class="alert ${a.nivel}"><span>${a.nivel === 'critico' ? '▲' : a.nivel === 'atencao' ? '●' : 'ℹ'}</span><span>${esc(a.texto)}</span></div>`).join('')}</section>` : ''}
-    <section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${calendarChart(s.calendario)}</section>`);
+    <section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${calendarChart(s.calendario)}</section>
+    ${leitura ? '</details>' : ''}`);
+  document.getElementById('painel-completo')?.addEventListener('toggle', (e) => { try { localStorage.setItem('insa.cockpit.completo', e.target.open ? '1' : '0'); } catch {} });
   ligarOphanim(s);
 }
 
@@ -904,6 +911,16 @@ function cartaoProposta(p) {
       <div class="actions"><button class="btn sm" data-conf="${p.id}">Confirmar e gravar</button><button class="btn ghost sm" data-rec="${p.id}">Recusar</button></div>` : ''}
   </div>`;
 }
+// resposta longa: na tela vai o mesmo resumo que o Manuel fala; o texto completo fica recolhido
+function corpoResposta(texto) {
+  const t = String(texto || '');
+  const longo = t.length > 650 || (t.match(/^##\s/gm) || []).length >= 2;
+  if (!longo) return md(t);
+  const resumo = paraOuvir(t).replace(/\s*O (detalhe completo|resto) está no console\.?\s*$/, '').trim();
+  if (!resumo || resumo.length > t.length * 0.8) return md(t);
+  return `<div class="resumo-resposta">${md(resumo)}</div>
+    <details class="detalhe-resposta"><summary>Ver detalhe completo</summary>${md(t)}</details>`;
+}
 const FALAS = new Map(); let FALA_SEQ = 0;   // texto original de cada mensagem para o botão "ouvir"
 function bolha(m) {
   if (m.papel === 'usuario') return `<div class="msg eu"><div class="balao">${md(m.texto)}</div></div>`;
@@ -913,7 +930,7 @@ function bolha(m) {
   const tok = meta.local ? '0 tokens' : meta.cache ? 'resposta reaproveitada · 0 tokens' : n == null ? '' : n < 1000 ? n + ' tokens' : (n / 1000).toFixed(1) + 'k tokens';
   return `<div class="msg ele"><div class="avatar" aria-hidden="true">${EMBLEM}</div><div class="balao">
     ${(meta.ferramentas || []).length ? `<div class="ferr">${meta.ferramentas.map(e => `<span class="tag ${e.ok ? '' : 'espera'}">${esc(e.ferramenta.replace(/_/g, ' '))}${e.resumo ? ' · ' + esc(e.resumo) : ''}</span>`).join('')}</div>` : ''}
-    ${md(m.texto)}
+    ${corpoResposta(m.texto)}
     ${props.map(cartaoProposta).join('')}
     ${(meta.fontes || []).length ? `<div class="fontes"><span class="faint">Fontes:</span> ${meta.fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>`).join(' · ')}</div>` : ''}
     <div class="rodape faint">${meta.local ? '<span class="tag ataque">motor local</span> ' : ''}${esc(meta.local ? '' : meta.provedor || '')}${meta.local ? '' : meta.modelo ? ' · ' + esc(meta.modelo) : ''}${tok ? ' · ' + tok : ''}
@@ -1456,7 +1473,16 @@ async function manuel() {
     <div class="console">
       <div id="thread" class="thread" aria-live="polite">${c.mensagens.length ? c.mensagens.map(bolha).join('') : `<div class="empty"><p>Pergunte sobre a carteira, peça uma simulação ou informe uma operação. Tudo o que for gravado passa pela sua confirmação.</p></div>`}</div>
       <div class="doca-msg">
-      <div class="atalhos">${['Leitura do dia', 'Onde aplico R$ 500?', 'Renda do mês', 'Próximo marco', 'Zona de ataque', 'Magic Number'].map(a => `<button class="chipbtn" data-atalho="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+      <div class="atalhos"><button class="chipbtn chip-op" type="button" id="op-abrir">＋ Operação</button>${['Leitura do dia', 'Onde aplico R$ 500?', 'Renda do mês', 'Próximo marco', 'Zona de ataque', 'Magic Number'].map(a => `<button class="chipbtn" data-atalho="${esc(a)}">${esc(a)}</button>`).join('')}</div>
+      <form id="opr" class="op-rapida" hidden>
+        <div class="op-tipo" role="radiogroup" aria-label="Tipo"><label><input type="radio" name="tipo" value="comprei" checked><span>Compra</span></label><label><input type="radio" name="tipo" value="vendi"><span>Venda</span></label></div>
+        <label>Ativo<input name="tk" required maxlength="7" list="op-tks" autocapitalize="characters" autocomplete="off" placeholder="ITUB4"></label>
+        <label>Cotas<input name="q" required type="number" inputmode="numeric" min="1" step="1" placeholder="10"></label>
+        <label>Preço<input name="p" required inputmode="decimal" autocomplete="off" placeholder="40,81"></label>
+        <datalist id="op-tks">${(S?.posicoes || []).map(p => `<option value="${esc(p.ticker)}">`).join('')}</datalist>
+        <div class="op-acoes"><button type="button" class="btn ghost sm" id="op-x">Cancelar</button><button class="btn sm">Revisar lançamento</button></div>
+        <p class="faint op-nota">O Manuel monta a proposta; só grava depois do seu "Confirmar".</p>
+      </form>
       <form id="cf" class="composer"><label class="sr" for="ct">Mensagem</label>
         <textarea id="ct" name="t" rows="1" maxlength="4000" enterkeyhint="enter" autocomplete="off" placeholder="Pergunte ou registre…"></textarea>
         <button type="button" class="mic parar-voz" id="parar" aria-label="Parar a voz" title="Parar a voz">■</button>
@@ -1522,6 +1548,18 @@ async function manuel() {
   f.onsubmit = (e) => { e.preventDefault(); enviar(ta.value); };
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !celular()) { e.preventDefault(); enviar(ta.value); } });
   document.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => enviar(b.dataset.atalho));
+  // operação rápida: 3 campos em vez de digitar a frase; vira "comprei 10 ITUB4 a 40,81" e segue o fluxo de proposta
+  const op = document.getElementById('opr');
+  const abrirOp = (sim) => { op.hidden = !sim; f.hidden = sim; if (sim) op.tk.focus(); };
+  document.getElementById('op-abrir').onclick = () => abrirOp(op.hidden);
+  document.getElementById('op-x').onclick = () => { op.reset(); abrirOp(false); };
+  op.tk.addEventListener('change', () => { op.tk.value = op.tk.value.trim().toUpperCase(); const p = (S?.posicoes || []).find(x => x.ticker === op.tk.value);
+    if (p?.preco && !op.p.value) op.p.value = String(p.preco.toFixed(2)).replace('.', ','); });
+  op.onsubmit = (e) => { e.preventDefault();
+    const tk = op.tk.value.trim().toUpperCase(), q = parseInt(op.q.value, 10), pr = op.p.value.trim().replace(/^R\$\s*/i, '');
+    if (!/^[A-Z]{4}\d{1,2}$/.test(tk)) return toast('Ativo inválido (ex.: ITUB4, BTLG11).');
+    if (!(q > 0) || !/^\d[\d.,]*$/.test(pr)) return toast('Confira cotas e preço.');
+    const frase = `${op.tipo.value} ${q} ${tk} a ${pr}`; op.reset(); abrirOp(false); enviar(frase); };
   document.getElementById('parar').onclick = pararFala;
   document.getElementById('limpar').onclick = () => limparConversa();
   ligarMic(document.getElementById('micc'));
