@@ -4,6 +4,7 @@ import { paraFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, tirarChamada, garantirMicrofone, abrirAjustesApp } from './voz.js';
 import { abrirRosto, rostoAberto, avatarConsole } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
+import { agentesQG, telaoQG, avatarQG, monitorQG } from './qg.js';
 
 const $app = document.getElementById('app');
 const CACHE_KEY = 'insa_state_v1';
@@ -117,9 +118,9 @@ function updBanner() {
 }
 
 // ───────── moldura ─────────
-const PRINCIPAIS = ['cockpit', 'manuel', 'radar', 'posicoes'];
+const PRINCIPAIS = ['cockpit', 'manuel', 'qg', 'posicoes'];
 const NAV = [
-  ['cockpit', '01', 'Cockpit', '◎'], ['manuel', '02', 'M.A.N.U.E.L.', '◈'], ['radar', '03', 'Radar', '◉'], ['posicoes', '04', 'Pelotões', '▤'],
+  ['cockpit', '01', 'Cockpit', '◎'], ['manuel', '02', 'M.A.N.U.E.L.', '◈'], ['qg', '03', 'QG', '⬢'], ['radar', '03', 'Radar', '◉'], ['posicoes', '04', 'Pelotões', '▤'],
   ['registrar', '05', 'Registrar', '＋'], ['estrategia', '06', 'Estratégia', '◆'], ['plano', '07', 'Fases e regras', '◇'], ['razao', '08', 'Livro-razão', '≣'], ['ajustes', '09', 'Ajustes', '⚙'],
 ];
 function frame(view, inner) {
@@ -305,11 +306,11 @@ function cockpit() {
           <div class="faint">faltam para ${brl(m.proximo_marco, 0)}/mês · ${nf(m.progresso_marco, 1)}% com RV + RF · meta ${brl(m.meta_mensal, 0)}</div></div>
       </div>
     </div>
-    ${leitura ? `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p></div>
+    ${leitura ? `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p><p class="faint" style="margin:6px 0 0"><a href="#/qg">Abrir o QG: os 8 agentes em operação →</a></p></div>
     <details class="painel-completo" id="painel-completo"${completo ? ' open' : ''}><summary>Painel completo <span class="faint">anéis · ordem do mês · matriz · condições · proventos</span></summary>${reator}` : ''}
     <section class="grid g2">
       ${leitura ? '' : `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
-        <p class="faint">Calculada no aparelho a partir da carteira e das cotações. Sem IA, instantânea. <a href="#/manuel">Abrir console M.A.N.U.E.L.</a></p></div>`}
+        <p class="faint">Calculada no aparelho a partir da carteira e das cotações. Sem IA, instantânea. <a href="#/manuel">Abrir console M.A.N.U.E.L.</a> · <a href="#/qg">Abrir o QG</a></p></div>`}
       ${cardOrdem(s)}
     </section>
     ${cardMatriz(s)}
@@ -318,6 +319,51 @@ function cockpit() {
     ${leitura ? '</details>' : ''}`);
   document.getElementById('painel-completo')?.addEventListener('toggle', (e) => { try { localStorage.setItem('insa.cockpit.completo', e.target.open ? '1' : '0'); } catch {} });
   ligarOphanim(s);
+}
+
+// ───────── QG do Exército: cada função do app é um agente no seu posto ─────────
+let QG_EXTRA = {};
+async function qg() {
+  const desenhar = () => {
+    const ag = agentesQG(S, QG_EXTRA);
+    const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
+    frame('qg', `<div class="eyebrow">INSA Dividend Army / Quartel-general</div>
+      <h1>O QG em operação.</h1>
+      <p class="muted" style="margin-top:-8px">Oito agentes, cada um no seu posto. Analisam e conferem duas vezes; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua.</p>
+      <div class="qg-sala">
+        <div class="qg-telao"><div class="qg-telao-tela">${monitorQG({ cor: '#48e5ff' }, 9)}${monitorQG({ cor: '#ffb347' }, 4)}</div>
+          <div class="qg-telao-faixa" role="status">${esc(telaoQG(S))}</div></div>
+        <div class="qg-postos">${ag.map((a, i) => `
+          <button type="button" class="qg-posto st-${a.status}${a.id === 'manuel' ? ' qg-chefe' : ''}" data-ag="${a.id}" style="--cor:${a.cor}" aria-expanded="false" aria-controls="qg-painel">
+            <span class="qg-placa">${esc(a.posto)}</span>
+            <span class="qg-lampada ${lamp[a.status]}" aria-label="status ${esc(lamp[a.status])}"></span>
+            ${monitorQG(a, i)}${avatarQG(a)}
+            <span class="qg-nome">${esc(a.nome)}</span>
+            <span class="qg-linha">${esc(a.linha)}</span>
+          </button>`).join('')}</div>
+      </div>
+      <section class="card qg-painel" id="qg-painel" hidden></section>
+      <p class="faint" style="margin-top:12px">Luzes: verde em ordem · âmbar pede atenção · vermelho é veto da Sentinela · apagado sem dados. Tudo calculado no aparelho, 0 tokens.</p>`);
+    const painel = document.getElementById('qg-painel');
+    document.querySelectorAll('.qg-posto').forEach(b => b.onclick = () => {
+      const a = ag.find(x => x.id === b.dataset.ag), aberto = b.getAttribute('aria-expanded') === 'true';
+      document.querySelectorAll('.qg-posto').forEach(x => x.setAttribute('aria-expanded', 'false'));
+      if (aberto) { painel.hidden = true; return; }
+      b.setAttribute('aria-expanded', 'true');
+      painel.style.setProperty('--cor', a.cor);
+      painel.innerHTML = `<div class="qg-painel-topo">${avatarQG(a)}<div><div class="eyebrow">${esc(a.posto)} · ${esc(a.papel)}</div><h2>${esc(a.nome)}</h2></div></div>
+        <ul>${a.detalhes.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+        <div class="actions">${a.perguntar ? `<button class="btn sm" id="qg-perg">Perguntar ao Manuel</button>` : ''}${a.tela ? `<a class="btn ghost sm" href="#/${a.tela}">Abrir ${esc({ radar: 'Radar', estrategia: 'Estratégia', razao: 'Livro-razão', manuel: 'console' }[a.tela] || a.tela)}</a>` : ''}</div>`;
+      painel.hidden = false;
+      document.getElementById('qg-perg')?.addEventListener('click', () => { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} location.hash = '#/manuel'; });
+      painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+  desenhar();
+  // Escrivão: razão e banco chegam depois, sem travar a sala
+  const [movs, banco] = await Promise.all([api('/api/movements?limit=20').catch(() => []), api('/api/banco/status').catch(() => null)]);
+  QG_EXTRA = { movs, banco };
+  if (curView() === 'qg' && document.querySelector('.qg-sala')) desenhar();
 }
 
 // ───────── posições ─────────
@@ -1548,6 +1594,8 @@ async function manuel() {
   f.onsubmit = (e) => { e.preventDefault(); enviar(ta.value); };
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !celular()) { e.preventDefault(); enviar(ta.value); } });
   document.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => enviar(b.dataset.atalho));
+  { let pq = null; try { pq = sessionStorage.getItem('insa.manuel.pergunta'); sessionStorage.removeItem('insa.manuel.pergunta'); } catch {}
+    if (pq) setTimeout(() => enviar(pq), 300); }
   // operação rápida: 3 campos em vez de digitar a frase; vira "comprei 10 ITUB4 a 40,81" e segue o fluxo de proposta
   const op = document.getElementById('opr');
   const abrirOp = (sim) => { op.hidden = !sim; f.hidden = sim; if (sim) op.tk.focus(); };
@@ -1594,12 +1642,12 @@ async function route(view) {
   // rota pedida explicitamente vence a do endereço (ex.: voltar ao cockpit depois de gravar)
   const alvo = (typeof view === 'string' && view) || location.hash.slice(2) || 'cockpit';
   const [name, q] = alvo.split('?');
-  const v = ['cockpit', 'manuel', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
+  const v = ['cockpit', 'manuel', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
   const hash = `#/${v}${q && v === name ? '?' + q : ''}`;
   if (hash !== location.hash) history.replaceState(null, '', hash);
   try {
     if (!S) await load();
-    await ({ cockpit, manuel, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
+    await ({ cockpit, manuel, qg, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
     window.scrollTo(0, 0);
     if (!SAUDOU && !offline) { SAUDOU = true; setTimeout(() => saudacaoDiaria(), 700); }
     ligarEscutaSePreciso();
