@@ -334,7 +334,7 @@ async function qg() {
         <div class="qg-telao"><div class="qg-telao-tela">${monitorQG({ cor: '#48e5ff' }, 9)}${monitorQG({ cor: '#ffb347' }, 4)}</div>
           <div class="qg-telao-faixa" role="status">${esc(telaoQG(S))}</div></div>
         <div class="qg-postos">${ag.map((a, i) => `
-          <button type="button" class="qg-posto st-${a.status}${a.id === 'manuel' ? ' qg-chefe' : ''}" data-ag="${a.id}" style="--cor:${a.cor}" aria-expanded="false" aria-controls="qg-painel">
+          <button type="button" class="qg-posto st-${a.status}${a.id === 'manuel' ? ' qg-chefe qg-largo' : a.id === 'conselho' ? ' qg-largo' : ''}" data-ag="${a.id}" style="--cor:${a.cor}" aria-expanded="false" aria-controls="qg-painel">
             <span class="qg-placa">${esc(a.posto)}</span>
             <span class="qg-lampada ${lamp[a.status]}" aria-label="status ${esc(lamp[a.status])}"></span>
             ${monitorQG(a, i)}${avatarQG(a)}
