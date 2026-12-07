@@ -16,6 +16,21 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.22 · QG do Exército
+
+Nova aba **QG** (no lugar do Radar na barra; o Radar segue no "Mais" e no posto do Batedor). Oito agentes, personagens próprios do INSA, cada um no seu posto com luz de status e uma linha ao vivo:
+
+- **Batedor · SCAN** (radar): zona de ataque e maior queda do dia.
+- **Intendente · SIZE** (matriz 5x20): o aporte do mês, entre RF e a próxima compra.
+- **Inspetor · VET** (viés): preço contra PM e teto Bazin, anti-FOMO.
+- **Sentinela · RISK** (veto): trava de caixa, blocos congelados, capital de risco.
+- **Escrivão · FILLS** (razão): último lançamento e conexão Open Finance.
+- **Correspondente · CRAWLER**: proventos a receber e choques de preço.
+- **Conselho · MESTRES**: o mestre que preside a decisão do dia.
+- **M.A.N.U.E.L. · CHIEF**: assina o Veredito do Board.
+
+Tocar num posto abre o raciocínio completo, com "Perguntar ao Manuel" (já envia a pergunta certa) e o atalho para a tela daquele agente. Tudo calculado no aparelho, 0 tokens. Nenhum agente envia ordem.
+
 ## Novidades da 2.21 · Menos texto, menos digitação
 
 - **Resposta resumida + "Ver detalhe completo":** respostas longas mostram na tela o mesmo resumo que o Manuel fala; o relatório inteiro fica recolhido logo abaixo.

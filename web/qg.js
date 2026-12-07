@@ -6,6 +6,8 @@ const R = (v, d = 2) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'curre
 const P = (v, d = 1) => `${(Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
 const N = (v, d = 0) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
+const curto = (n) => n.split(' ').filter(w => !/^(Filho|Jr\.?|Junior|Neto)$/i.test(w)).slice(-1)[0] || n;
+
 const COR = { batedor: '#48e5ff', intendente: '#ffb347', inspetor: '#c792ff', sentinela: '#ff6b6b', escrivao: '#7ee787', correspondente: '#5b9dff', conselho: '#f2d16b', manuel: '#e6f1ff' };
 
 export function telaoQG(S) {
@@ -105,7 +107,7 @@ export function agentesQG(S, extra = {}) {
   const mestre = mz.caixa_ok === false ? M('Housel') : ['bancos', 'energia'].includes(blocoCompra) ? M('Barsi') : blocoCompra === 'fiis' ? M('Bazin') : blocoCompra ? M('Graham') : M('Bogle');
   ag.push({ id: 'conselho', nome: 'Conselho', posto: 'MESTRES', papel: 'Barsi, Buffett, Graham, Bazin, Housel e outros',
     status: mestre ? 'ok' : 'off',
-    linha: mestre ? `${mestre.nome.split(' ').slice(-1)[0]} preside hoje` : 'conselho indisponível',
+    linha: mestre ? `${curto(mestre.nome)} preside hoje: ${mestre.escola}` : 'conselho indisponível',
     detalhes: mestre ? [`${mestre.nome} (${mestre.escola}): ${mestre.ensina}`, `No app: ${mestre.no_app}`] : [],
     perguntar: mestre ? `ia: o que ${mestre.nome} diria sobre o próximo aporte?` : '', tela: 'estrategia' });
 
