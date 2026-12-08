@@ -16,6 +16,17 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.23 · QG vivo
+
+O QG virou um **escritório em pixel art onde os agentes trabalham**, com personagens próprios do INSA:
+
+- **Turnos de trabalho** (a cada 2 min ou em "Novo turno agora") seguindo a esteira real: Correspondente coleta mercado, razão e banco → Batedor varre → Intendente dimensiona → Inspetor confere → Sentinela checa travas → Escrivão confere o razão → Conselho opina → M.A.N.U.E.L. compila e carimba o veredito.
+- Cada agente **digita, mostra o progresso no monitor, fala o resultado e caminha até a mesa do chefe** com o relatório na mão; a pilha de papéis cresce na mesa do M.A.N.U.E.L.
+- **Monitores com dados reais**: variação dos ativos (Batedor), blocos da matriz contra o alvo (Intendente), preço contra PM (Inspetor), caixa contra o mínimo (Sentinela), proventos por mês (Correspondente), status dos 7 agentes (chefe) e Ibovespa intradiário nos monitores secundários.
+- **Telão** com slides do cockpit e do mercado (carteira hoje, Ibovespa com gráfico, dólar/bitcoin/S&P, variação dos pelotões, renda passiva e marco, ordem do mês e veredito) e fita de cotações correndo.
+- **Vida no escritório**: antena girando quando coleta, LEDs do servidor, cofre com alarme quando há trava (pisca rápido no veto), luminária, café fumegando, plantas ao vento.
+- **Relatórios do turno** chegam numa lista abaixo, na ordem de entrega; tocar no agente (na cena, no elenco ou no relatório) abre o raciocínio completo.
+
 ## Novidades da 2.22 · QG do Exército
 
 Nova aba **QG** (no lugar do Radar na barra; o Radar segue no "Mais" e no posto do Batedor). Oito agentes, personagens próprios do INSA, cada um no seu posto com luz de status e uma linha ao vivo:

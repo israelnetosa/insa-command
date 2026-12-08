@@ -4,7 +4,8 @@ import { paraFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, tirarChamada, garantirMicrofone, abrirAjustesApp } from './voz.js';
 import { abrirRosto, rostoAberto, avatarConsole } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
-import { agentesQG, telaoQG, avatarQG, monitorQG } from './qg.js';
+import { agentesQG, avatarQG } from './qg.js';
+import { montarEscritorio } from './escritorio.js';
 
 const $app = document.getElementById('app');
 const CACHE_KEY = 'insa_state_v1';
@@ -321,49 +322,63 @@ function cockpit() {
   ligarOphanim(s);
 }
 
-// ───────── QG do Exército: cada função do app é um agente no seu posto ─────────
-let QG_EXTRA = {};
+// ───────── QG do Exército: escritório vivo, agentes trabalhando em turnos ─────────
+let QG_EXTRA = {}, QG_ESC = null;
 async function qg() {
-  const desenhar = () => {
-    const ag = agentesQG(S, QG_EXTRA);
-    const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
-    frame('qg', `<div class="eyebrow">INSA Dividend Army / Quartel-general</div>
-      <h1>O QG em operação.</h1>
-      <p class="muted" style="margin-top:-8px">Oito agentes, cada um no seu posto. Analisam e conferem duas vezes; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua.</p>
-      <div class="qg-sala">
-        <div class="qg-telao"><div class="qg-telao-tela">${monitorQG({ cor: '#48e5ff' }, 9)}${monitorQG({ cor: '#ffb347' }, 4)}</div>
-          <div class="qg-telao-faixa" role="status">${esc(telaoQG(S))}</div></div>
-        <div class="qg-postos">${ag.map((a, i) => `
-          <button type="button" class="qg-posto st-${a.status}${a.id === 'manuel' ? ' qg-chefe qg-largo' : a.id === 'conselho' ? ' qg-largo' : ''}" data-ag="${a.id}" style="--cor:${a.cor}" aria-expanded="false" aria-controls="qg-painel">
-            <span class="qg-placa">${esc(a.posto)}</span>
-            <span class="qg-lampada ${lamp[a.status]}" aria-label="status ${esc(lamp[a.status])}"></span>
-            ${monitorQG(a, i)}${avatarQG(a)}
-            <span class="qg-nome">${esc(a.nome)}</span>
-            <span class="qg-linha">${esc(a.linha)}</span>
-          </button>`).join('')}</div>
-      </div>
-      <section class="card qg-painel" id="qg-painel" hidden></section>
-      <p class="faint" style="margin-top:12px">Luzes: verde em ordem · âmbar pede atenção · vermelho é veto da Sentinela · apagado sem dados. Tudo calculado no aparelho, 0 tokens.</p>`);
-    const painel = document.getElementById('qg-painel');
-    document.querySelectorAll('.qg-posto').forEach(b => b.onclick = () => {
-      const a = ag.find(x => x.id === b.dataset.ag), aberto = b.getAttribute('aria-expanded') === 'true';
-      document.querySelectorAll('.qg-posto').forEach(x => x.setAttribute('aria-expanded', 'false'));
-      if (aberto) { painel.hidden = true; return; }
-      b.setAttribute('aria-expanded', 'true');
-      painel.style.setProperty('--cor', a.cor);
-      painel.innerHTML = `<div class="qg-painel-topo">${avatarQG(a)}<div><div class="eyebrow">${esc(a.posto)} · ${esc(a.papel)}</div><h2>${esc(a.nome)}</h2></div></div>
-        <ul>${a.detalhes.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
-        <div class="actions">${a.perguntar ? `<button class="btn sm" id="qg-perg">Perguntar ao Manuel</button>` : ''}${a.tela ? `<a class="btn ghost sm" href="#/${a.tela}">Abrir ${esc({ radar: 'Radar', estrategia: 'Estratégia', razao: 'Livro-razão', manuel: 'console' }[a.tela] || a.tela)}</a>` : ''}</div>`;
-      painel.hidden = false;
-      document.getElementById('qg-perg')?.addEventListener('click', () => { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} location.hash = '#/manuel'; });
-      painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
+  QG_ESC?.parar(); QG_ESC = null;
+  const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
+  let ag = agentesQG(S, QG_EXTRA);
+  frame('qg', `<div class="eyebrow">INSA Dividend Army / Quartel-general</div>
+    <h1>O QG em operação.</h1>
+    <div class="qg-barra"><span class="qg-turno" id="qg-turno">Preparando o turno…</span><button class="btn ghost sm" id="qg-novo">Novo turno agora</button></div>
+    <div class="qg-esc" id="qg-esc"></div>
+    <div class="qg-elenco" id="qg-elenco"></div>
+    <section class="card qg-painel" id="qg-painel" hidden></section>
+    <section class="card qg-relatorios"><div class="qg-rel-topo"><h2>Relatórios do turno</h2><span class="faint" id="qg-rel-n"></span></div>
+      <ol class="qg-feed" id="qg-feed"><li class="faint qg-vazio">Os agentes entregam aqui o que analisaram, na ordem da esteira.</li></ol></section>
+    <p class="faint" style="margin-top:12px">Os agentes trabalham com os dados reais do cockpit e do mercado (cotações B3 com até ~15 min de atraso). Analisam e conferem; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua. Toque num agente para ver o raciocínio.</p>`);
+  const elenco = document.getElementById('qg-elenco'), painel = document.getElementById('qg-painel'), feed = document.getElementById('qg-feed');
+  const desenharElenco = () => { elenco.innerHTML = ag.map(a => `<button type="button" class="qg-chip st-${a.status}" data-ag="${a.id}" style="--cor:${a.cor}"><i class="qg-lampada ${lamp[a.status]}"></i><b>${esc(a.nome)}</b><span>${esc(a.posto)}</span></button>`).join(''); };
+  const abrir = (id) => {
+    const a = ag.find(x => x.id === id); if (!a) return;
+    painel.style.setProperty('--cor', a.cor);
+    painel.innerHTML = `<div class="qg-painel-topo">${avatarQG(a)}<div><div class="eyebrow">${esc(a.posto)} · ${esc(a.papel)}</div><h2>${esc(a.nome)}</h2></div><button class="linkbtn qg-fechar" aria-label="Fechar">✕</button></div>
+      <ul>${a.detalhes.map(d => `<li>${esc(d)}</li>`).join('')}</ul>
+      <div class="actions">${a.perguntar ? `<button class="btn sm" id="qg-perg">Perguntar ao Manuel</button>` : ''}${a.tela ? `<a class="btn ghost sm" href="#/${a.tela}">Abrir ${esc({ radar: 'Radar', estrategia: 'Estratégia', razao: 'Livro-razão', manuel: 'console' }[a.tela] || a.tela)}</a>` : ''}</div>`;
+    painel.hidden = false;
+    painel.querySelector('.qg-fechar').onclick = () => { painel.hidden = true; };
+    document.getElementById('qg-perg')?.addEventListener('click', () => { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} location.hash = '#/manuel'; });
+    painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
-  desenhar();
-  // Escrivão: razão e banco chegam depois, sem travar a sala
-  const [movs, banco] = await Promise.all([api('/api/movements?limit=20').catch(() => []), api('/api/banco/status').catch(() => null)]);
-  QG_EXTRA = { movs, banco };
-  if (curView() === 'qg' && document.querySelector('.qg-sala')) desenhar();
+  elenco.addEventListener('click', (e) => { const b = e.target.closest('[data-ag]'); if (b) abrir(b.dataset.ag); });
+  feed.addEventListener('click', (e) => { const b = e.target.closest('[data-ag]'); if (b) abrir(b.dataset.ag); });
+  desenharElenco();
+  let nRel = 0;
+  const live = await api('/api/market/live').catch(() => null);
+  if (curView() !== 'qg') return;
+  QG_ESC = montarEscritorio(document.getElementById('qg-esc'), {
+    S, live, agentes: ag,
+    onAgente: abrir,
+    onTurno: (n) => { document.getElementById('qg-turno').textContent = `Turno ${n} · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · agentes trabalhando`;
+      feed.innerHTML = ''; nRel = 0; document.getElementById('qg-rel-n').textContent = ''; },
+    onColeta: async () => {   // o Correspondente busca dados frescos: estado + mercado + razão + banco
+      try {
+        const [l, movs, banco] = await Promise.all([api('/api/market/live').catch(() => null), api('/api/movements?limit=20').catch(() => null), api('/api/banco/status').catch(() => null), load().catch(() => {})]);
+        QG_EXTRA = { movs, banco }; ag = agentesQG(S, QG_EXTRA); QG_ESC?.atualizar(S, l, ag); desenharElenco();
+      } catch {}
+    },
+    onRelatorio: (a) => {
+      const atual = ag.find(x => x.id === a.id) || a;
+      feed.querySelector('.qg-vazio')?.remove(); nRel++;
+      feed.insertAdjacentHTML('beforeend', `<li class="qg-rel" style="--cor:${atual.cor}"><button type="button" data-ag="${atual.id}">
+        <span class="qg-rel-hora">${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+        <i class="qg-lampada ${lamp[atual.status]}"></i><b>${esc(atual.nome)}</b> <span class="faint">${esc(atual.posto)}</span>
+        <span class="qg-rel-txt">${esc(atual.linha)}</span></button></li>`);
+      document.getElementById('qg-rel-n').textContent = `${nRel} de 8 entregues`;
+      if (atual.id === 'manuel') document.getElementById('qg-turno').textContent = document.getElementById('qg-turno').textContent.replace('agentes trabalhando', 'veredito assinado');
+    },
+  });
+  document.getElementById('qg-novo').onclick = () => { if (QG_ESC?.emTurno()) return toast('O turno atual ainda está em andamento.'); QG_ESC?.turno(); };
 }
 
 // ───────── posições ─────────
