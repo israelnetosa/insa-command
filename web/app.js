@@ -121,7 +121,7 @@ function updBanner() {
 // ───────── moldura ─────────
 const PRINCIPAIS = ['cockpit', 'qg', 'posicoes', 'radar'];
 const NAV = [
-  ['cockpit', '01', 'Cockpit', '◎'], ['qg', '02', 'QG · Manuel', '⬢'], ['posicoes', '03', 'Pelotões', '▤'], ['radar', '04', 'Radar', '◉'],
+  ['cockpit', '01', 'Cockpit', '◎'], ['qg', '02', 'QG', '⬢'], ['posicoes', '03', 'Pelotões', '▤'], ['radar', '04', 'Radar', '◉'],
   ['registrar', '05', 'Registrar', '＋'], ['estrategia', '06', 'Estratégia', '◆'], ['plano', '07', 'Fases e regras', '◇'], ['razao', '08', 'Livro-razão', '≣'], ['ajustes', '09', 'Ajustes', '⚙'],
 ];
 function frame(view, inner) {
@@ -316,7 +316,7 @@ function cockpit() {
   const completo = (() => { try { return localStorage.getItem('insa.cockpit.completo') === '1'; } catch { return false; } })();
   const reator = `<div class="card reator"><h2>Anéis do núcleo</h2>${ophanim(s)}</div>`;
   const ponte = `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. · leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
-    <div class="ponte-acoes"><a class="btn ghost sm" href="#/qg">Abrir o QG · falar com o Manuel</a></div></div>`;
+    <div class="ponte-acoes"><a class="btn ghost sm" href="#/qg">Abrir o QG</a><a class="btn ghost sm" href="#/manuel">Falar com o Manuel</a></div></div>`;
   const alertas = s.alertas.length ? `<section class="card condicoes"><h2>Condições</h2><ul>${s.alertas.map(a => `<li class="cond ${a.nivel}"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></li>`).join('')}</ul></section>` : '';
   const temProv = (s.calendario || []).some(c => c.recebido || c.estimado);
   const proventos = `<section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${temProv ? calendarChart(s.calendario) : '<p class="vazio-suave">Nenhum provento recebido ou estimado neste ano ainda. Eles aparecem aqui assim que forem lançados.</p>'}</section>`;
@@ -341,22 +341,16 @@ async function qg() {
   let ag = agentesQG(S, QG_EXTRA);
   const vered = () => (ag.find(a => a.id === 'manuel')?.linha || '').replace(/^Veredito:\s*/, '');
   frame('qg', `<div class="eyebrow">INSA Dividend Army · Quartel-general</div>
-    <h1>QG · M.A.N.U.E.L.</h1>
+    <h1>O QG em operação.</h1>
     <div class="qg-barra"><span class="qg-turno" id="qg-turno">Preparando o turno…</span><button class="btn ghost sm" id="qg-novo">Novo turno agora</button></div>
     <div class="qg-esc" id="qg-esc"></div>
     <div class="qg-elenco" id="qg-elenco"></div>
     <section class="card qg-painel" id="qg-painel" hidden></section>
-    <section class="mesa-manuel" id="qg-mesa" aria-live="polite">
-      <div class="mesa-topo"><span class="mesa-lbl">Mesa do M.A.N.U.E.L.</span><span class="pill" id="qg-veredito">${esc(vered())}</span></div>
-      <p class="mesa-leitura">${esc(leituraPonte(S))}</p>
-    </section>
     <details class="card qg-relatorios" id="qg-rel"><summary><span>Relatórios do turno</span><span class="faint" id="qg-rel-n"></span></summary>
       <ol class="qg-feed" id="qg-feed"><li class="faint qg-vazio">Os agentes entregam aqui o que analisaram, na ordem da esteira.</li></ol></details>
-    <section class="qg-conversa"><h2>Conversa com o Manuel</h2><div id="qg-console"><p class="faint">Abrindo o canal…</p></div></section>
     <p class="faint" style="margin-top:12px">Os agentes trabalham com os dados reais do cockpit e do mercado (cotações B3 com até ~15 min de atraso). Analisam e conferem; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua.</p>`);
   const pintarVeredito = () => { const v = vered(), el = document.getElementById('qg-veredito'); if (!el) return; el.textContent = v; el.className = 'pill ' + (/^Aprovado$/.test(v) ? 'pos' : /Reprovado/.test(v) ? 'neg' : 'ambar'); };
   pintarVeredito();
-  montarConsole(document.getElementById('qg-console')).catch(e => { const h = document.getElementById('qg-console'); if (h) h.innerHTML = `<div class="alert atencao">${esc(e.message)}</div>`; });
   const elenco = document.getElementById('qg-elenco'), painel = document.getElementById('qg-painel'), feed = document.getElementById('qg-feed');
   const desenharElenco = () => { elenco.innerHTML = ag.map(a => `<button type="button" class="qg-chip st-${a.status}" data-ag="${a.id}" style="--cor:${a.cor}"><i class="qg-lampada ${lamp[a.status]}"></i><b>${esc(a.nome)}</b><span>${esc(a.posto)}</span></button>`).join(''); };
   const abrir = (id) => {
@@ -367,7 +361,7 @@ async function qg() {
       <div class="actions">${a.perguntar ? `<button class="btn sm" id="qg-perg">Perguntar ao Manuel</button>` : ''}${a.tela ? `<a class="btn ghost sm" href="#/${a.tela}">Abrir ${esc({ radar: 'Radar', estrategia: 'Estratégia', razao: 'Livro-razão', manuel: 'console' }[a.tela] || a.tela)}</a>` : ''}</div>`;
     painel.hidden = false;
     painel.querySelector('.qg-fechar').onclick = () => { painel.hidden = true; };
-    document.getElementById('qg-perg')?.addEventListener('click', () => { painel.hidden = true; if (window.QG_ENVIAR) window.QG_ENVIAR(a.perguntar); else { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} } });
+    document.getElementById('qg-perg')?.addEventListener('click', () => perguntarAoManuel(a.perguntar));
     painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   elenco.addEventListener('click', (e) => { const b = e.target.closest('[data-ag]'); if (b) abrir(b.dataset.ag); });
@@ -1214,7 +1208,7 @@ function abrirRostoManuel() {
   const t = S?.totais || {}, agora = new Date().toLocaleTimeString('pt-BR');
   const telemetria = [`T ${agora} :: SYS.MANUEL ONLINE`, `PATRIMONIO ${brl(t.patrimonio)}`, `CAIXA ${brl(t.caixa)} :: RENDA/MES ${brl(t.renda_mes_estimada)}`, `RESULTADO.DIA ${brl(t.resultado_dia)}`,
     ...(S?.posicoes || []).map(p => `${p.ticker} ${nf(p.preco)} ${p.var_dia >= 0 ? '+' : ''}${nf(p.var_dia ?? 0)}% :: ${String(p.zona || '').toUpperCase()} :: Q${p.qtd}`)];
-  return abrirRosto({ estado: estadoHumor(), telemetria, aoFechar: () => { pararFala(); VOZ.ouvindo?.parar(); VOZ.ouvindo = null; clearTimeout(VOZ.ocioso); setTimeout(retomarEscuta, 600); }, aoMicrofone: podeOuvir() ? (b) => ligarMic(b) : null, aoToque: tocarAvatar });
+  return abrirRosto({ estado: estadoHumor(), telemetria, aoTeclado: () => abrirConversa(), aoFechar: () => { pararFala(); VOZ.ouvindo?.parar(); VOZ.ouvindo = null; clearTimeout(VOZ.ocioso); setTimeout(retomarEscuta, 600); }, aoMicrofone: podeOuvir() ? (b) => ligarMic(b) : null, aoToque: tocarAvatar });
 }
 const ehLongo = (t) => String(t || '').length > 420;
 async function processarFala(falado) {
@@ -1263,7 +1257,7 @@ function ouvirDepoisDeFalar() {
   };
   setTimeout(esperar, 600);
 }
-function atualizarConsole() { const h = document.getElementById('qg-console'); if (h && curView() === 'qg') montarConsole(h).catch(() => {}); }
+function atualizarConsole() { const h = document.getElementById('rc-console'); if (h && h.closest('.rosto-conversa.aberta')) montarConsole(h).catch(() => {}); }
 
 /** Liga um botão de "segure para falar" (toque curto: ouve até 8 s ou até tocar de novo). */
 function ligarMic(btn) {
@@ -1402,7 +1396,25 @@ function puxaManuel(rotaAtual) {
   PUXA.style.top = (document.getElementById('hudtop')?.offsetHeight || 0) + 'px';   // pendurada logo abaixo da barra do topo
   document.documentElement.style.setProperty('--topo-app', (document.getElementById('hudtop')?.offsetHeight || 70) + 'px');
   const tabs = document.querySelector('nav.tabs'); if (tabs) document.documentElement.style.setProperty('--tabs-h', (getComputedStyle(tabs).display === 'none' ? 0 : tabs.offsetHeight) + 'px');
-  PUXA.hidden = rotaAtual === 'qg' || !pref('rosto');   // no console o Manuel já está na tela
+  PUXA.hidden = !pref('rosto');
+}
+// Conversa por texto dentro do terminal do Manuel (aba de cima): o histórico, os atalhos, o ＋ Operação e a caixa de mensagem
+async function abrirConversa() {
+  const r = rostoAberto() && !avatarConsole()?.ativo ? rostoAberto() : abrirRostoManuel();
+  const el = r.el; if (!el) return;
+  let folha = el.querySelector('.rosto-conversa');
+  if (folha) { folha.classList.toggle('aberta'); if (!folha.classList.contains('aberta')) return; }
+  else {
+    el.insertAdjacentHTML('beforeend', `<section class="rosto-conversa aberta" aria-label="Conversa com o Manuel"><div class="rc-topo"><b>Conversa</b><button type="button" class="linkbtn rc-fechar" aria-label="Recolher a conversa">▾ ver o rosto</button></div><div id="rc-console"><p class="faint">Abrindo o canal…</p></div></section>`);
+    folha = el.querySelector('.rosto-conversa');
+    folha.querySelector('.rc-fechar').onclick = (e) => { e.stopPropagation(); folha.classList.remove('aberta'); };
+  }
+  await montarConsole(folha.querySelector('#rc-console'));
+}
+function perguntarAoManuel(texto) {
+  if (document.getElementById('rc-console')?.querySelector('#cf') && window.QG_ENVIAR) { document.querySelector('.rosto-conversa')?.classList.add('aberta'); return window.QG_ENVIAR(texto); }
+  try { sessionStorage.setItem('insa.manuel.pergunta', texto); } catch {}
+  abrirConversa();
 }
 async function abrirTerminal() {
   if (rostoAberto() && !avatarConsole()?.ativo) return;
@@ -1587,16 +1599,17 @@ async function montarConsole(host) {
   const f = document.getElementById('cf'), ta = f.t;
   // a conversa ocupa o espaço que sobrar, para a caixa de mensagem ficar sempre visível
   const celular = () => matchMedia('(max-width: 820px)').matches;
-  const aoFim = () => { if (celular()) { const ult = th.lastElementChild; ult?.scrollIntoView({ block: 'end' }); scrollBy(0, 12); } else th.scrollTop = th.scrollHeight; };
+  const caixa = host.closest('.rosto-conversa');
+  const aoFim = () => { if (caixa) { caixa.scrollTop = caixa.scrollHeight; return; } if (celular()) { const ult = th.lastElementChild; ult?.scrollIntoView({ block: 'end' }); scrollBy(0, 12); } else th.scrollTop = th.scrollHeight; };
   const ajustar = () => { if (!document.body.contains(th)) return removeEventListener('resize', ajustar);
-    if (celular()) { th.style.maxHeight = ''; th.style.minHeight = ''; return; }
+    if (celular() || caixa) { th.style.maxHeight = ''; th.style.minHeight = ''; return; }
     th.style.maxHeight = Math.max(320, Math.round(innerHeight * .6)) + 'px'; th.style.minHeight = '180px'; };
   // avatar vivo no topo do console
   const hostAv = document.getElementById('avatar-host');
-  const av = hostAv ? abrirRosto({ host: hostAv, estado: estadoHumor(), aoToque: tocarAvatar }) : null;
-  av?.enquadrar('busto');
+  const av = hostAv ? abrirRosto({ host: hostAv, estado: estadoHumor(), aoToque: tocarAvatar }) : caixa ? rostoAberto() : null;
+  if (hostAv) av?.enquadrar('busto');
   if (hostAv) hostAv.style.setProperty('--topo', (document.getElementById('hudtop')?.offsetHeight || 0) + 'px');
-  const compactar = (sim) => { if (!av || hostAv.classList.contains('compacto') === sim) return; hostAv.classList.toggle('compacto', sim); av.enquadrar(sim ? 'rosto' : 'busto'); setTimeout(ajustar, 380); };
+  const compactar = (sim) => { if (!av || !hostAv || hostAv.classList.contains('compacto') === sim) return; hostAv.classList.toggle('compacto', sim); av.enquadrar(sim ? 'rosto' : 'busto'); setTimeout(ajustar, 380); };
   th.addEventListener('scroll', () => compactar(document.activeElement === ta || th.scrollHeight - th.scrollTop - th.clientHeight > 60));
   const rolagem = () => { if (!document.body.contains(th)) return removeEventListener('scroll', rolagem); if (celular()) compactar(scrollY > 120 || document.activeElement === ta); };
   addEventListener('scroll', rolagem, { passive: true });
@@ -1607,7 +1620,7 @@ async function montarConsole(host) {
   ta.addEventListener('blur', () => setTimeout(() => compactar(celular() ? scrollY > 120 : th.scrollHeight - th.scrollTop - th.clientHeight > 60), 150));
   ta.addEventListener('input', () => av?.olharPara(ta, 1800));
   ajustar(); addEventListener('resize', ajustar);
-  if (celular()) th.scrollTop = 0; else th.scrollTop = th.scrollHeight;
+  if (caixa) aoFim(); else if (celular()) th.scrollTop = 0; else th.scrollTop = th.scrollHeight;
   const enviar = async (texto) => {
     texto = texto.trim(); if (!texto) return;
     const b = f.querySelector('.enviar'); b.disabled = true; ta.value = ''; ta.style.height = '';
@@ -1687,7 +1700,7 @@ async function route(view) {
   // rota pedida explicitamente vence a do endereço (ex.: voltar ao cockpit depois de gravar)
   const alvo = (typeof view === 'string' && view) || location.hash.slice(2) || 'cockpit';
   let [name, q] = alvo.split('?');
-  if (name === 'manuel') name = 'qg';   // o console do Manuel agora vive dentro do QG
+  if (name === 'manuel') { name = curView() === 'manuel' ? 'cockpit' : curView(); setTimeout(() => abrirConversa(), 350); }   // o Manuel vive na aba de cima
   const v = ['cockpit', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
   const hash = `#/${v}${q && v === name ? '?' + q : ''}`;
   if (hash !== location.hash) history.replaceState(null, '', hash);
@@ -1702,7 +1715,7 @@ async function route(view) {
 }
 window.addEventListener('hashchange', () => { if (S || offline) route(); });
 // Atualiza o estado a cada 2 min com o app aberto e visível (cotações chegam pelo cron)
-setInterval(async () => { if (S && document.visibilityState === 'visible') { const v = (location.hash.slice(2) || 'cockpit').split('?')[0]; if (['registrar', 'radar', 'migracao', 'qg'].includes(v)) return; try { await load(); if (['cockpit', 'posicoes'].includes(v)) route(); } catch {} } }, 120000);
+setInterval(async () => { if (S && document.visibilityState === 'visible') { const v = (location.hash.slice(2) || 'cockpit').split('?')[0]; if (['registrar', 'radar', 'migracao', 'qg'].includes(v) || document.querySelector('.rosto-conversa')) return; try { await load(); if (['cockpit', 'posicoes'].includes(v)) route(); } catch {} } }, 120000);
 if (!DESK && !SHELL && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 if (SHELL) {
   SHELL.updateStatus().then(s => { UPD = s; });
