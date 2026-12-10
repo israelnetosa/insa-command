@@ -428,7 +428,7 @@ function posicoes() {
     <div class="pc-ico" style="--h:${matizBloco(p.bloco || p.setor)}" aria-hidden="true">${esc(p.ticker.replace(/\d+$/, '').slice(0, 4))}</div>
     <div class="pc-id"><b>${esc(p.ticker)}</b><span>${esc(p.nome)}</span></div>
     <div class="pc-val"><b class="num">${brl(p.valor)}</b>${p.var_dia == null ? '' : `<span class="pill sm ${sign(p.var_dia)}">${p.var_dia > 0 ? '+' : ''}${nf(p.var_dia, 2)}%</span>`}</div>
-    <div class="pc-sub"><span>${nf(p.qtd, 0)} cotas · ${brl(p.renda_mes_estimada)}/mês</span><span class="pc-preco">PM ${brl(p.preco_medio)}${p.pm_estimado ? ' (est.)' : ''} <i>→</i> mercado <b class="${sign(p.preco - p.preco_medio)}">${brl(p.preco)}</b></span></div>
+    <div class="pc-sub"><span>${nf(p.qtd, 0)} cotas · ${brl(p.renda_mes_estimada)}/mês</span><span class="pc-preco" title="preço médio → preço de mercado">PM ${brl(p.preco_medio)}${p.pm_estimado ? '*' : ''} <i>→</i> <b class="${sign(p.preco - p.preco_medio)}">${brl(p.preco)}</b></span></div>
     <div class="pc-res num ${sign(p.resultado)}">${p.resultado > 0 ? '+' : ''}${brl(p.resultado)}<small>${p.resultado_pct > 0 ? '+' : ''}${nf(p.resultado_pct, 1)}%</small></div>
     <div class="pc-selos">${selo(p)}<span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span><span class="pc-peso">${pct(p.peso)} da carteira</span></div>
     ${p.magic ? `<div class="pc-magic">${sensorMagic(p.magic, true)}</div>` : ''}
