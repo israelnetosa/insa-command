@@ -275,6 +275,8 @@ function heroCockpit(s) {
   const diaPct = base > 0 ? t.resultado_dia / base * 100 : 0;
   const [inteiro, cent] = brl(t.patrimonio).split(',');
   const renda = t.renda_passiva_total ?? t.renda_mes_estimada;
+  const custo = (t.investido || 0) - (t.resultado || 0);            // o que foi pago (preço médio × cotas)
+  const resPct = custo > 0 ? t.resultado / custo * 100 : 0;          // valor a mercado contra o custo
   return `<section class="hero" aria-label="Resumo do patrimônio">
     <div class="hero-topo"><span class="hero-lbl">Patrimônio total</span>
       <span class="pill ${sign(t.resultado_dia)}">${t.resultado_dia > 0 ? '▲ +' : t.resultado_dia < 0 ? '▼ ' : ''}${brl(t.resultado_dia)} · ${diaPct > 0 ? '+' : ''}${nf(diaPct, 2)}% hoje</span></div>
@@ -282,7 +284,8 @@ function heroCockpit(s) {
     <div class="hero-sub">${brl(t.investido)} em ${t.n_ativos} ativos · ${brl((t.caixa || 0) + (t.renda_fixa || 0))} em caixa e renda fixa</div>
     <div class="hero-grade">
       <div><span>Renda passiva</span><b class="num pos">${brl(renda)}<small>/mês</small></b><em>RV ${brl(t.renda_mes_estimada)} · RF ${brl(t.renda_mes_rf || 0)}</em></div>
-      <div><span>Não realizado</span><b class="num ${sign(t.resultado)}">${t.resultado > 0 ? '+' : ''}${brl(t.resultado)}</b><em>contra o preço médio</em></div>
+      <div class="hero-nr"><span>Não realizado</span><b class="num ${sign(t.resultado)}">${t.resultado > 0 ? '+' : ''}${brl(t.resultado)} <small class="${sign(t.resultado)}">${resPct > 0 ? '+' : ''}${nf(resPct, 2)}%</small></b>
+        <em>custo ${brl(custo)} → mercado ${brl(t.investido)}</em></div>
       <div><span>DY consolidado</span><b class="num">${nf(t.dy_consolidado ?? t.dy_carteira, 2)}%</b><em>ao ano, RV + RF</em></div>
     </div>
     <div class="hero-marco"><div class="hero-marco-topo"><span>Rumo a ${brl(m.proximo_marco, 0)}/mês</span><b class="num">${nf(m.progresso_marco, 1)}%</b></div>
@@ -425,8 +428,8 @@ function posicoes() {
     <div class="pc-ico" style="--h:${matizBloco(p.bloco || p.setor)}" aria-hidden="true">${esc(p.ticker.replace(/\d+$/, '').slice(0, 4))}</div>
     <div class="pc-id"><b>${esc(p.ticker)}</b><span>${esc(p.nome)}</span></div>
     <div class="pc-val"><b class="num">${brl(p.valor)}</b>${p.var_dia == null ? '' : `<span class="pill sm ${sign(p.var_dia)}">${p.var_dia > 0 ? '+' : ''}${nf(p.var_dia, 2)}%</span>`}</div>
-    <div class="pc-sub">${nf(p.qtd, 0)} cotas · PM ${brl(p.preco_medio)}${p.pm_estimado ? ' (est.)' : ''} · ${brl(p.renda_mes_estimada)}/mês</div>
-    <div class="pc-res num ${sign(p.resultado)}">${p.resultado > 0 ? '+' : ''}${brl(p.resultado)}</div>
+    <div class="pc-sub"><span>${nf(p.qtd, 0)} cotas · ${brl(p.renda_mes_estimada)}/mês</span><span class="pc-preco">PM ${brl(p.preco_medio)}${p.pm_estimado ? ' (est.)' : ''} <i>→</i> mercado <b class="${sign(p.preco - p.preco_medio)}">${brl(p.preco)}</b></span></div>
+    <div class="pc-res num ${sign(p.resultado)}">${p.resultado > 0 ? '+' : ''}${brl(p.resultado)}<small>${p.resultado_pct > 0 ? '+' : ''}${nf(p.resultado_pct, 1)}%</small></div>
     <div class="pc-selos">${selo(p)}<span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span><span class="pc-peso">${pct(p.peso)} da carteira</span></div>
     ${p.magic ? `<div class="pc-magic">${sensorMagic(p.magic, true)}</div>` : ''}
     ${porque(p)}</article>`;
