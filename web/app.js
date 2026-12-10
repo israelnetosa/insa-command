@@ -1405,9 +1405,10 @@ async function abrirConversa() {
   let folha = el.querySelector('.rosto-conversa');
   if (folha) { folha.classList.toggle('aberta'); if (!folha.classList.contains('aberta')) return; }
   else {
-    el.insertAdjacentHTML('beforeend', `<section class="rosto-conversa aberta" aria-label="Conversa com o Manuel"><div class="rc-topo"><b>Conversa</b><button type="button" class="linkbtn rc-fechar" aria-label="Recolher a conversa">▾ ver o rosto</button></div><div id="rc-console"><p class="faint">Abrindo o canal…</p></div></section>`);
+    el.insertAdjacentHTML('beforeend', `<section class="rosto-conversa aberta" aria-label="Conversa com o Manuel"><div class="rc-topo"><b>Conversa</b><span class="rc-acoes"><button type="button" class="rc-limpar" aria-label="Limpar a conversa">Limpar</button><button type="button" class="linkbtn rc-fechar" aria-label="Recolher a conversa">▾ ver o rosto</button></span></div><div id="rc-console"><p class="faint">Abrindo o canal…</p></div></section>`);
     folha = el.querySelector('.rosto-conversa');
     folha.querySelector('.rc-fechar').onclick = (e) => { e.stopPropagation(); folha.classList.remove('aberta'); };
+    folha.querySelector('.rc-limpar').onclick = (e) => { e.stopPropagation(); limparConversa(); };
   }
   await montarConsole(folha.querySelector('#rc-console'));
 }
