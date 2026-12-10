@@ -16,6 +16,17 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.24 · Acabamento premium
+
+- **Tipografia de app de alto padrão:** texto e números em Inter, com números tabulares que não "dançam". A fonte mono fica só para o HUD: relógio, fita de cotações e etiquetas.
+- **Painel-herói no Cockpit:** patrimônio grande (centavos menores), pílula do dia, renda passiva (RV/RF), não realizado, DY consolidado e barra rumo ao próximo marco, tudo num painel só. Os 4 cartões de número saíram.
+- **Painéis de vidro:** bordas e colchetes mais sutis, sombra, mais respiro; condições viraram uma lista limpa; proventos vazios mostram uma frase em vez de um gráfico vazio.
+- **Pelotões:** cada ativo virou uma linha de carteira premium, com selo colorido por bloco, valor, pílula do dia, resultado, posição na fila, zona e Magic Number.
+- **Livro-razão no celular:** linha do tempo agrupada por mês, com ícone por tipo; "anular" virou um link discreto, que ainda pede confirmação.
+- **Registrar:** tipos de lançamento em pílulas roláveis.
+- **Tabelas:** sem cara de planilha, com cabeçalho discreto e linhas mais leves.
+- **Aviso do Manuel:** pílula discreta, mostrada uma vez por sessão, não a cada abertura.
+
 ## Novidades da 2.23 · QG vivo
 
 O QG virou um **escritório em pixel art onde os agentes trabalham**, com personagens próprios do INSA:

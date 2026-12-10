@@ -268,6 +268,29 @@ function calendarChart(cal) {
     <div class="legend"><span><i style="border:1px dashed rgba(72,229,255,.35)"></i>estimado</span><span><i style="background:#5cffb0"></i>recebido (razão)</span></div>`;
 }
 
+// Painel-herói do cockpit: o número que importa grande, o resto em volta (padrão de app bancário premium)
+function heroCockpit(s) {
+  const t = s.totais, m = s.missao;
+  const base = (t.investido || 0) - (t.resultado_dia || 0);
+  const diaPct = base > 0 ? t.resultado_dia / base * 100 : 0;
+  const [inteiro, cent] = brl(t.patrimonio).split(',');
+  const renda = t.renda_passiva_total ?? t.renda_mes_estimada;
+  return `<section class="hero" aria-label="Resumo do patrimônio">
+    <div class="hero-topo"><span class="hero-lbl">Patrimônio total</span>
+      <span class="pill ${sign(t.resultado_dia)}">${t.resultado_dia > 0 ? '▲ +' : t.resultado_dia < 0 ? '▼ ' : ''}${brl(t.resultado_dia)} · ${diaPct > 0 ? '+' : ''}${nf(diaPct, 2)}% hoje</span></div>
+    <div class="hero-val num">${inteiro}<span>,${cent || '00'}</span></div>
+    <div class="hero-sub">${brl(t.investido)} em ${t.n_ativos} ativos · ${brl((t.caixa || 0) + (t.renda_fixa || 0))} em caixa e renda fixa</div>
+    <div class="hero-grade">
+      <div><span>Renda passiva</span><b class="num pos">${brl(renda)}<small>/mês</small></b><em>RV ${brl(t.renda_mes_estimada)} · RF ${brl(t.renda_mes_rf || 0)}</em></div>
+      <div><span>Não realizado</span><b class="num ${sign(t.resultado)}">${t.resultado > 0 ? '+' : ''}${brl(t.resultado)}</b><em>contra o preço médio</em></div>
+      <div><span>DY consolidado</span><b class="num">${nf(t.dy_consolidado ?? t.dy_carteira, 2)}%</b><em>ao ano, RV + RF</em></div>
+    </div>
+    <div class="hero-marco"><div class="hero-marco-topo"><span>Rumo a ${brl(m.proximo_marco, 0)}/mês</span><b class="num">${nf(m.progresso_marco, 1)}%</b></div>
+      <div class="hero-barra"><i style="width:${Math.min(100, m.progresso_marco)}%"></i></div>
+      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
+  </section>`;
+}
+
 function cockpit() {
   const s = S, t = s.totais, m = s.missao;
   if (s.vazio) {
@@ -286,38 +309,23 @@ function cockpit() {
     });
     return;
   }
-  const leitura = matchMedia('(max-width: 820px)').matches;   // celular: 4 números no topo, o resto recolhido
+  const leitura = matchMedia('(max-width: 820px)').matches;   // celular: painel-herói no topo, o resto recolhido
   const completo = (() => { try { return localStorage.getItem('insa.cockpit.completo') === '1'; } catch { return false; } })();
   const reator = `<div class="card reator"><h2>Anéis do núcleo</h2>${ophanim(s)}</div>`;
+  const ponte = `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. · leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
+    <div class="ponte-acoes"><a class="btn ghost sm" href="#/qg">Abrir o QG</a><a class="btn ghost sm" href="#/manuel">Falar com o Manuel</a></div></div>`;
+  const alertas = s.alertas.length ? `<section class="card condicoes"><h2>Condições</h2><ul>${s.alertas.map(a => `<li class="cond ${a.nivel}"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></li>`).join('')}</ul></section>` : '';
+  const temProv = (s.calendario || []).some(c => c.recebido || c.estimado);
+  const proventos = `<section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${temProv ? calendarChart(s.calendario) : '<p class="vazio-suave">Nenhum provento recebido ou estimado neste ano ainda. Eles aparecem aqui assim que forem lançados.</p>'}</section>`;
   frame('cockpit', `
-    <div class="eyebrow">INSA / Centro de comando</div>
+    <div class="eyebrow">INSA · Centro de comando</div>
     <h1>A missão em perspectiva.</h1>
-    <div class="nucleo${leitura ? ' modo-leitura' : ''}">
-      ${leitura ? '' : reator}
-      <div class="leituras">
-        <div class="card kpi leitura"><div class="label">Resultado do dia</div><div class="val num ${sign(t.resultado_dia)}">${t.resultado_dia > 0 ? '+' : ''}${brl(t.resultado_dia)}</div>
-          <div class="faint"><a href="#/radar">Abrir radar ao vivo</a></div></div>
-        <div class="card kpi leitura"><div class="label">Não realizado</div><div class="val num ${sign(t.resultado)}">${brl(t.resultado)}</div>
-          <div class="faint">contra o preço médio${t.realizado ? ` · realizado ${brl(t.realizado)}` : ''}</div></div>
-        <div class="card kpi leitura"><div class="label">Renda mensal · passiva total</div><div class="val num pos">${brl(t.renda_passiva_total ?? t.renda_mes_estimada)}</div>
-          <div class="kpi-quebra"><span>RV: ${brl(t.renda_mes_estimada)}</span><span>RF (líq.): ${brl(t.renda_mes_rf || 0)}</span></div>
-          <div class="faint">DY consolidado ${pct(t.dy_consolidado ?? t.dy_carteira, 2)} a.a. sobre RV + RF · RF a ${pct(t.taxa_rf_liquida || 0, 2)} líq. · recebido em 12 meses ${brl(t.renda_12m_recebida)}</div></div>
-        <div class="card kpi leitura"><div class="label">Próximo marco</div><div class="val num">${brl(m.falta_marco)}<small>/mês</small></div>
-          <div class="bar"><i style="width:${Math.min(100, m.progresso_marco)}%"></i></div>
-          <div class="faint">faltam para ${brl(m.proximo_marco, 0)}/mês · ${nf(m.progresso_marco, 1)}% com RV + RF · meta ${brl(m.meta_mensal, 0)}</div></div>
-      </div>
-    </div>
-    ${leitura ? `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p><p class="faint" style="margin:6px 0 0"><a href="#/qg">Abrir o QG: os 8 agentes em operação →</a></p></div>
-    <details class="painel-completo" id="painel-completo"${completo ? ' open' : ''}><summary>Painel completo <span class="faint">anéis · ordem do mês · matriz · condições · proventos</span></summary>${reator}` : ''}
-    <section class="grid g2">
-      ${leitura ? '' : `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. / Leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
-        <p class="faint">Calculada no aparelho a partir da carteira e das cotações. Sem IA, instantânea. <a href="#/manuel">Abrir console M.A.N.U.E.L.</a> · <a href="#/qg">Abrir o QG</a></p></div>`}
-      ${cardOrdem(s)}
-    </section>
-    ${cardMatriz(s)}
-    ${s.alertas.length ? `<section><h2>Condições</h2>${s.alertas.map(a => `<div class="alert ${a.nivel}"><span>${a.nivel === 'critico' ? '▲' : a.nivel === 'atencao' ? '●' : 'ℹ'}</span><span>${esc(a.texto)}</span></div>`).join('')}</section>` : ''}
-    <section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${calendarChart(s.calendario)}</section>
-    ${leitura ? '</details>' : ''}`);
+    ${heroCockpit(s)}
+    ${leitura ? `${ponte}
+    <details class="painel-completo" id="painel-completo"${completo ? ' open' : ''}><summary>Painel completo <span class="faint">anéis · ordem do mês · matriz · condições · proventos</span></summary>${reator}
+      ${cardOrdem(s)}${cardMatriz(s)}${alertas}${proventos}</details>`
+    : `<div class="nucleo">${reator}<div class="coluna">${ponte}${cardOrdem(s)}</div></div>
+    ${cardMatriz(s)}${alertas}${proventos}`}`);
   document.getElementById('painel-completo')?.addEventListener('toggle', (e) => { try { localStorage.setItem('insa.cockpit.completo', e.target.open ? '1' : '0'); } catch {} });
   ligarOphanim(s);
 }
@@ -392,6 +400,8 @@ function sensorMagic(m, compacto) {
     <div class="magic-txt">${m.ativo ? '<b class="pos">Auto-reprodução ativa</b>' : `<b>${pct(m.progresso, 0)}</b> de ${nf(m.magic, 0)}`}${compacto ? '' : m.ativo ? '' : ` · faltam ${nf(m.faltam, 0)} (${brl(m.custo_faltante, 0)})`}</div></div>`;
 }
 
+const MATIZ = { bancos: 38, Bancos: 38, energia: 52, 'Energia': 52, 'Energia Elétrica': 52, fiis: 275, FIIs: 275, crescimento: 190, Crescimento: 190, Cripto: 20, cripto: 20 };
+const matizBloco = (b) => MATIZ[b] ?? (String(b || '').split('').reduce((h, c) => h + c.charCodeAt(0), 0) % 360);
 function posicoes() {
   // ordem de compra teórica: a mesma fila da matriz 5x20 (próxima compra → fila → no alvo → congelados)
   const lugar = new Map((S.fila_compra || []).map(f => [f.ticker, f]));
@@ -411,15 +421,15 @@ function posicoes() {
     <td>${sensorMagic(p.magic)}</td>
     <td class="num">${p.teto_bazin ? brl(p.teto_bazin) : '—'}</td>
     <td><span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span></td></tr>`;
-  const card = (p) => `<div class="card tight pc pc-${lugar.get(p.ticker)?.grupo || ''}">
-    <div style="grid-column:1/-1">${selo(p)}</div>
-    <div><span class="tk" style="font:700 17px var(--head)">${esc(p.ticker)}</span> <span class="tag ${p.zona}">${p.zona}</span><span class="nm faint" style="display:block">${esc(p.nome)}</span></div>
-    <div class="r"><b class="num">${brl(p.valor)}</b><div class="faint">${pct(p.peso)} da carteira</div></div>
-    <div class="faint">${nf(p.qtd, 0)} × ${brl(p.preco)} <span class="${sign(p.var_dia)}">${p.var_dia == null ? '' : pct(p.var_dia, 2)}</span></div>
-    <div class="r faint">PM ${brl(p.preco_medio)}${p.pm_estimado ? ' (est.)' : ''}</div>
-    <div class="faint">renda ${brl(p.renda_mes_estimada)}/mês</div><div class="r ${sign(p.resultado)}">${brl(p.resultado)}</div>
-    <div style="grid-column:1/-1">${sensorMagic(p.magic)}</div>
-    <div style="grid-column:1/-1">${porque(p)}</div></div>`;
+  const card = (p) => `<article class="pc pc-${lugar.get(p.ticker)?.grupo || ''}">
+    <div class="pc-ico" style="--h:${matizBloco(p.bloco || p.setor)}" aria-hidden="true">${esc(p.ticker.replace(/\d+$/, '').slice(0, 4))}</div>
+    <div class="pc-id"><b>${esc(p.ticker)}</b><span>${esc(p.nome)}</span></div>
+    <div class="pc-val"><b class="num">${brl(p.valor)}</b>${p.var_dia == null ? '' : `<span class="pill sm ${sign(p.var_dia)}">${p.var_dia > 0 ? '+' : ''}${nf(p.var_dia, 2)}%</span>`}</div>
+    <div class="pc-sub">${nf(p.qtd, 0)} cotas · PM ${brl(p.preco_medio)}${p.pm_estimado ? ' (est.)' : ''} · ${brl(p.renda_mes_estimada)}/mês</div>
+    <div class="pc-res num ${sign(p.resultado)}">${p.resultado > 0 ? '+' : ''}${brl(p.resultado)}</div>
+    <div class="pc-selos">${selo(p)}<span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span><span class="pc-peso">${pct(p.peso)} da carteira</span></div>
+    ${p.magic ? `<div class="pc-magic">${sensorMagic(p.magic, true)}</div>` : ''}
+    ${porque(p)}</article>`;
   if (!ps.length) return frame('posicoes', `<div class="eyebrow">Batalhões</div><h1>Pelotões em campo</h1>
     <div class="card empty"><p>Nenhuma posição registrada ainda. Importe a migração do INSA Wallet para trazer as suas cotas.</p>
     <div class="actions" style="justify-content:center"><a class="btn" href="#/cockpit">Importar posições</a></div></div>`);
@@ -528,12 +538,21 @@ async function razao() {
       <td>${esc(m.ticker || '—')}</td><td class="num">${desc(m)}${m.estimado ? ' <span class="tag est">est.</span>' : ''}${m.nota ? `<span class="nm" title="${esc(m.nota)}">${esc(m.nota.slice(0, 40))}</span>` : ''}</td>
       <td class="faint">${esc(m.origem)}</td><td>${m.anulado ? 'anulado' : `<button class="btn danger" style="min-height:32px;padding:4px 10px" data-anular="${m.id}">Anular</button>`}</td></tr>`).join('')}
     </tbody></table></div>
-    <div class="cartoes-razao">${movs.map(m => `<div class="card tight rz ${m.anulado ? 'anulado' : ''}">
-      <div><b>${esc(m.tipo.replace('_', ' '))}${m.ticker ? ' · ' + esc(m.ticker) : ''}</b><span class="faint">${esc(m.data.split('-').reverse().join('/'))} · ${esc(m.origem)}</span></div>
-      <div class="r num">${desc(m)}${m.estimado ? ' <span class="tag est">est.</span>' : ''}</div>
-      ${m.nota ? `<div class="faint rz-nota">${esc(m.nota)}</div>` : ''}
-      <div class="r">${m.anulado ? '<span class="faint">anulado</span>' : `<button class="btn danger sm" data-anular="${m.id}">Anular</button>`}</div>
-    </div>`).join('')}</div><p class="faint" style="margin-top:10px">Nada é apagado: lançamentos errados são anulados e ficam na trilha.</p>` : '<div class="card empty">Sem lançamentos.</div>';
+    <div class="cartoes-razao">${(() => {
+      const ICO = { compra: ['↓', 'pos'], venda: ['↑', 'neg'], saldo_inicial: ['◆', ''], provento: ['＄', 'pos'], aporte: ['＋', 'pos'], retirada: ['−', 'neg'], taxa: ['−', 'neg'],
+        ajuste_caixa: ['≈', ''], desdobramento: ['÷', ''], grupamento: ['×', ''], aplicacao_rf: ['⇢', ''], resgate_rf: ['⇠', ''], rendimento_rf: ['％', 'pos'] };
+      const NOME = { saldo_inicial: 'Saldo inicial', ajuste_caixa: 'Ajuste de caixa', aplicacao_rf: 'Aplicação RF', resgate_rf: 'Resgate RF', rendimento_rf: 'Rendimento RF' };
+      const mesDe = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      let mesAtual = '';
+      return movs.map(m => { const [ic, cor] = ICO[m.tipo] || ['•', ''];
+        const cab = mesDe(m.data) !== mesAtual ? `<div class="rz-mes">${esc((mesAtual = mesDe(m.data)))}</div>` : '';
+        return `${cab}<div class="rz ${m.anulado ? 'anulado' : ''}">
+          <div class="rz-ico ${cor}" aria-hidden="true">${ic}</div>
+          <div class="rz-txt"><b>${esc(NOME[m.tipo] || m.tipo.replace('_', ' ').replace(/^./, c => c.toUpperCase()))}${m.ticker ? ' · ' + esc(m.ticker) : ''}</b>
+            <span>${esc(m.data.split('-').reverse().join('/'))} · ${esc(m.origem)}${m.nota ? ' · ' + esc(m.nota) : ''}</span></div>
+          <div class="rz-val num">${desc(m)}${m.estimado ? ' <span class="tag est">est.</span>' : ''}
+            ${m.anulado ? '<span class="rz-anulado">anulado</span>' : `<button class="linkbtn rz-anular" data-anular="${m.id}">anular</button>`}</div></div>`; }).join('');
+    })()}</div><p class="faint" style="margin-top:10px">Nada é apagado: lançamentos errados são anulados e ficam na trilha.</p>` : '<div class="card empty">Sem lançamentos.</div>';
   document.querySelectorAll('[data-anular]').forEach(b => b.onclick = async () => {
     if (!confirm('Anular este lançamento? Posições e caixa serão recalculados.')) return;
     try { await api(`/api/movements/${b.dataset.anular}/anular`, { method: 'POST', body: {} }); toast('Lançamento anulado.'); await load(); razao(); }
@@ -1431,7 +1450,9 @@ function vigiar(live = null) {
   AVISOS = novos.filter(n => !vistos.includes(n.id));
   PUXA?.classList.toggle('aviso', AVISOS.length > 0);
   if (PUXA) PUXA.dataset.n = AVISOS.length || '';
-  if (AVISOS.length > antes) {
+  const assinatura = AVISOS.map(a => a.id).sort().join('|');
+  let jaAvisou = false; try { jaAvisou = sessionStorage.getItem('insa.avisos.toast') === assinatura; sessionStorage.setItem('insa.avisos.toast', assinatura); } catch {}
+  if (AVISOS.length > antes && !jaAvisou) {
     const av = avatarConsole();
     if (av?.ativo) { av.humor({ ...estadoHumor(), alertas: AVISOS.length }); av.gesto('duvida'); }
     toast(`M.A.N.U.E.L.: ${AVISOS.length === 1 ? 'um aviso' : AVISOS.length + ' avisos'}. ${av?.ativo ? 'Toque no rosto dele.' : 'Toque no ponto do topo.'}`, 5000);

@@ -41,9 +41,9 @@ export function seedMovements(snap: any) {
 
 export function seedAssets(snap: any) {
   return snap.posicoes.map((p: any) => ({
-    ticker: p.ticker, nome: p.nome, tipo: p.tipo, setor: p.setor, camada: p.camada,
-    dy_ref: p.dy, div_mes_cota: p.div_mes_cota, mensal: p.mensal ? 1 : 0,
-    teto_bazin: p.teto_bazin, hi52: p.hi52, lo52: p.lo52,
+    ticker: p.ticker, nome: p.nome ?? null, tipo: p.tipo ?? null, setor: p.setor ?? null, camada: p.camada ?? null,
+    dy_ref: p.dy ?? null, div_mes_cota: p.div_mes_cota ?? null, mensal: p.mensal ? 1 : 0,
+    teto_bazin: p.teto_bazin ?? null, hi52: p.hi52 ?? null, lo52: p.lo52 ?? null,
   }));
 }
 
