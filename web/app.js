@@ -119,9 +119,9 @@ function updBanner() {
 }
 
 // ───────── moldura ─────────
-const PRINCIPAIS = ['cockpit', 'manuel', 'qg', 'posicoes'];
+const PRINCIPAIS = ['cockpit', 'qg', 'posicoes', 'radar'];
 const NAV = [
-  ['cockpit', '01', 'Cockpit', '◎'], ['manuel', '02', 'M.A.N.U.E.L.', '◈'], ['qg', '03', 'QG', '⬢'], ['radar', '03', 'Radar', '◉'], ['posicoes', '04', 'Pelotões', '▤'],
+  ['cockpit', '01', 'Cockpit', '◎'], ['qg', '02', 'QG · Manuel', '⬢'], ['posicoes', '03', 'Pelotões', '▤'], ['radar', '04', 'Radar', '◉'],
   ['registrar', '05', 'Registrar', '＋'], ['estrategia', '06', 'Estratégia', '◆'], ['plano', '07', 'Fases e regras', '◇'], ['razao', '08', 'Livro-razão', '≣'], ['ajustes', '09', 'Ajustes', '⚙'],
 ];
 function frame(view, inner) {
@@ -137,7 +137,7 @@ function frame(view, inner) {
     <main id="conteudo">${updBanner()}${offline ? `<div class="banner">Sem conexão. Mostrando os dados de ${esc(new Date(S?.gerado_em).toLocaleString('pt-BR'))}.</div>` : ''}${inner}
       <p class="footer">Conteúdo informativo, não é recomendação de investimento. Confirme preços e datas-com antes de enviar ordens. Nenhuma ordem é enviada à corretora por este app.</p></main>
   </div>
-  <nav class="tabs" aria-label="Seções">${NAV.filter(n => PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><i aria-hidden="true">${i}</i>${id === 'manuel' ? 'Manuel' : t}</a>`).join('')}
+  <nav class="tabs" aria-label="Seções">${NAV.filter(n => PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><i aria-hidden="true">${i}</i>${id === 'qg' ? 'QG' : t}</a>`).join('')}
     <button type="button" class="${PRINCIPAIS.includes(view) ? '' : 'on'}" id="mais" aria-haspopup="dialog" aria-expanded="false"><i aria-hidden="true">☰</i>Mais</button></nav>
   <div class="folha" id="folha" hidden><div class="folha-fundo" data-fecha></div><div class="folha-painel" role="dialog" aria-label="Mais seções">
     <div class="folha-alca" aria-hidden="true"></div>
@@ -316,7 +316,7 @@ function cockpit() {
   const completo = (() => { try { return localStorage.getItem('insa.cockpit.completo') === '1'; } catch { return false; } })();
   const reator = `<div class="card reator"><h2>Anéis do núcleo</h2>${ophanim(s)}</div>`;
   const ponte = `<div class="card ponte"><div class="eyebrow">M.A.N.U.E.L. · leitura da ponte</div><p>${esc(leituraPonte(s))}</p>
-    <div class="ponte-acoes"><a class="btn ghost sm" href="#/qg">Abrir o QG</a><a class="btn ghost sm" href="#/manuel">Falar com o Manuel</a></div></div>`;
+    <div class="ponte-acoes"><a class="btn ghost sm" href="#/qg">Abrir o QG · falar com o Manuel</a></div></div>`;
   const alertas = s.alertas.length ? `<section class="card condicoes"><h2>Condições</h2><ul>${s.alertas.map(a => `<li class="cond ${a.nivel}"><i aria-hidden="true"></i><span>${esc(a.texto)}</span></li>`).join('')}</ul></section>` : '';
   const temProv = (s.calendario || []).some(c => c.recebido || c.estimado);
   const proventos = `<section class="card"><h2>Fluxo de proventos · ${new Date().getFullYear()}</h2>${temProv ? calendarChart(s.calendario) : '<p class="vazio-suave">Nenhum provento recebido ou estimado neste ano ainda. Eles aparecem aqui assim que forem lançados.</p>'}</section>`;
@@ -339,15 +339,24 @@ async function qg() {
   QG_ESC?.parar(); QG_ESC = null;
   const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
   let ag = agentesQG(S, QG_EXTRA);
-  frame('qg', `<div class="eyebrow">INSA Dividend Army / Quartel-general</div>
-    <h1>O QG em operação.</h1>
+  const vered = () => (ag.find(a => a.id === 'manuel')?.linha || '').replace(/^Veredito:\s*/, '');
+  frame('qg', `<div class="eyebrow">INSA Dividend Army · Quartel-general</div>
+    <h1>QG · M.A.N.U.E.L.</h1>
     <div class="qg-barra"><span class="qg-turno" id="qg-turno">Preparando o turno…</span><button class="btn ghost sm" id="qg-novo">Novo turno agora</button></div>
     <div class="qg-esc" id="qg-esc"></div>
     <div class="qg-elenco" id="qg-elenco"></div>
     <section class="card qg-painel" id="qg-painel" hidden></section>
-    <section class="card qg-relatorios"><div class="qg-rel-topo"><h2>Relatórios do turno</h2><span class="faint" id="qg-rel-n"></span></div>
-      <ol class="qg-feed" id="qg-feed"><li class="faint qg-vazio">Os agentes entregam aqui o que analisaram, na ordem da esteira.</li></ol></section>
-    <p class="faint" style="margin-top:12px">Os agentes trabalham com os dados reais do cockpit e do mercado (cotações B3 com até ~15 min de atraso). Analisam e conferem; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua. Toque num agente para ver o raciocínio.</p>`);
+    <section class="mesa-manuel" id="qg-mesa" aria-live="polite">
+      <div class="mesa-topo"><span class="mesa-lbl">Mesa do M.A.N.U.E.L.</span><span class="pill" id="qg-veredito">${esc(vered())}</span></div>
+      <p class="mesa-leitura">${esc(leituraPonte(S))}</p>
+    </section>
+    <details class="card qg-relatorios" id="qg-rel"><summary><span>Relatórios do turno</span><span class="faint" id="qg-rel-n"></span></summary>
+      <ol class="qg-feed" id="qg-feed"><li class="faint qg-vazio">Os agentes entregam aqui o que analisaram, na ordem da esteira.</li></ol></details>
+    <section class="qg-conversa"><h2>Conversa com o Manuel</h2><div id="qg-console"><p class="faint">Abrindo o canal…</p></div></section>
+    <p class="faint" style="margin-top:12px">Os agentes trabalham com os dados reais do cockpit e do mercado (cotações B3 com até ~15 min de atraso). Analisam e conferem; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua.</p>`);
+  const pintarVeredito = () => { const v = vered(), el = document.getElementById('qg-veredito'); if (!el) return; el.textContent = v; el.className = 'pill ' + (/^Aprovado$/.test(v) ? 'pos' : /Reprovado/.test(v) ? 'neg' : 'ambar'); };
+  pintarVeredito();
+  montarConsole(document.getElementById('qg-console')).catch(e => { const h = document.getElementById('qg-console'); if (h) h.innerHTML = `<div class="alert atencao">${esc(e.message)}</div>`; });
   const elenco = document.getElementById('qg-elenco'), painel = document.getElementById('qg-painel'), feed = document.getElementById('qg-feed');
   const desenharElenco = () => { elenco.innerHTML = ag.map(a => `<button type="button" class="qg-chip st-${a.status}" data-ag="${a.id}" style="--cor:${a.cor}"><i class="qg-lampada ${lamp[a.status]}"></i><b>${esc(a.nome)}</b><span>${esc(a.posto)}</span></button>`).join(''); };
   const abrir = (id) => {
@@ -358,7 +367,7 @@ async function qg() {
       <div class="actions">${a.perguntar ? `<button class="btn sm" id="qg-perg">Perguntar ao Manuel</button>` : ''}${a.tela ? `<a class="btn ghost sm" href="#/${a.tela}">Abrir ${esc({ radar: 'Radar', estrategia: 'Estratégia', razao: 'Livro-razão', manuel: 'console' }[a.tela] || a.tela)}</a>` : ''}</div>`;
     painel.hidden = false;
     painel.querySelector('.qg-fechar').onclick = () => { painel.hidden = true; };
-    document.getElementById('qg-perg')?.addEventListener('click', () => { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} location.hash = '#/manuel'; });
+    document.getElementById('qg-perg')?.addEventListener('click', () => { painel.hidden = true; if (window.QG_ENVIAR) window.QG_ENVIAR(a.perguntar); else { try { sessionStorage.setItem('insa.manuel.pergunta', a.perguntar); } catch {} } });
     painel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
   elenco.addEventListener('click', (e) => { const b = e.target.closest('[data-ag]'); if (b) abrir(b.dataset.ag); });
@@ -386,6 +395,7 @@ async function qg() {
         <i class="qg-lampada ${lamp[atual.status]}"></i><b>${esc(atual.nome)}</b> <span class="faint">${esc(atual.posto)}</span>
         <span class="qg-rel-txt">${esc(atual.linha)}</span></button></li>`);
       document.getElementById('qg-rel-n').textContent = `${nRel} de 8 entregues`;
+      if (atual.id === 'manuel') { pintarVeredito(); const ml = document.querySelector('.mesa-leitura'); if (ml) ml.textContent = leituraPonte(S); }
       if (atual.id === 'manuel') document.getElementById('qg-turno').textContent = document.getElementById('qg-turno').textContent.replace('agentes trabalhando', 'veredito assinado');
     },
   });
@@ -1253,7 +1263,7 @@ function ouvirDepoisDeFalar() {
   };
   setTimeout(esperar, 600);
 }
-function atualizarConsole() { if ((location.hash.slice(2) || '').split('?')[0] === 'manuel') manuel().catch(() => {}); }
+function atualizarConsole() { const h = document.getElementById('qg-console'); if (h && curView() === 'qg') montarConsole(h).catch(() => {}); }
 
 /** Liga um botão de "segure para falar" (toque curto: ouve até 8 s ou até tocar de novo). */
 function ligarMic(btn) {
@@ -1392,7 +1402,7 @@ function puxaManuel(rotaAtual) {
   PUXA.style.top = (document.getElementById('hudtop')?.offsetHeight || 0) + 'px';   // pendurada logo abaixo da barra do topo
   document.documentElement.style.setProperty('--topo-app', (document.getElementById('hudtop')?.offsetHeight || 70) + 'px');
   const tabs = document.querySelector('nav.tabs'); if (tabs) document.documentElement.style.setProperty('--tabs-h', (getComputedStyle(tabs).display === 'none' ? 0 : tabs.offsetHeight) + 'px');
-  PUXA.hidden = rotaAtual === 'manuel' || !pref('rosto');   // no console o Manuel já está na tela
+  PUXA.hidden = rotaAtual === 'qg' || !pref('rosto');   // no console o Manuel já está na tela
 }
 async function abrirTerminal() {
   if (rostoAberto() && !avatarConsole()?.ativo) return;
@@ -1538,15 +1548,12 @@ function limparConversa() {
   }, 5000);
 }
 
-async function manuel() {
+async function montarConsole(host) {
   CONV = await api('/api/manuel/conversa');
+  if (!document.body.contains(host)) return;
   const c = CONV, semChave = !c.chaves.claude && !c.chaves.gemini;
   const ativo = c.config.provedor === 'gemini' ? (c.chaves.gemini ? 'Gemini' : 'Claude') : (c.chaves.claude ? 'Claude' : 'Gemini');
-  frame('manuel', `<div class="eyebrow">M.A.N.U.E.L. / Console</div>
-    ${pref('rosto') ? `<h1 class="sr">M.A.N.U.E.L., às ordens</h1><div class="avatar-console" id="avatar-host"></div>`
-      : `<div class="presenca"><div>${HOLO}</div><div><h1 style="margin-bottom:4px">M.A.N.U.E.L. · Board</h1>
-      <div class="estado-ia" id="estado">Em prontidão</div>
-      <p class="faint" style="margin:6px 0 0">Oficial de inteligência da carteira. Analisa, simula e pesquisa; lançamentos só com a sua confirmação.</p></div></div>`}
+  host.innerHTML = `
     ${semChave ? `<div class="banner">Nenhuma chave de IA configurada: só as respostas locais funcionam. <a href="#/ajustes">Cadastre a do Claude e/ou a do Gemini em Ajustes → Inteligência.</a></div>` : ''}
     <details class="sessao"><summary><i class="dot ${semChave ? '' : 'on'}"></i> ${semChave ? 'sem IA' : esc(ativo)} · hoje ${c.uso.locais || 0} locais · IA ${c.uso.chamadas}/${c.config.limite_diario}<span class="faint"> · sessão</span></summary><div class="livebar">
       <span class="chip ${semChave ? '' : 'open'}"><i class="dot ${semChave ? '' : 'on'}"></i>${semChave ? 'sem IA' : ativo + (c.chaves.claude && c.chaves.gemini ? ' + reserva' : '')}</span>
@@ -1575,7 +1582,7 @@ async function manuel() {
       </div>
       <details class="ajuda-manuel"><summary class="faint">Como o Manuel responde</summary><p class="faint">Exemplos: "comprei 3 BTLG11 a 97,80", "onde aplico R$ 500?", "ia: vale a pena BBAS3?". Perguntas de dado puro (leitura, zona, Magic Number, marcos, renda, um ativo) o próprio app responde na hora, 0 tokens. O resto — opinião, sugestão, cenário, bate-papo — já vai para a IA sozinho; o prefixo <b>ia:</b> só força a IA mesmo quando a pergunta parece simples.</p>
       <p class="faint">M.A.N.U.E.L. analisa e organiza; não envia ordens nem é recomendação de investimento. Lançamentos só entram no razão com o seu clique.</p></details>
-    </div>`);
+    </div>`;
   const th = document.getElementById('thread');
   const f = document.getElementById('cf'), ta = f.t;
   // a conversa ocupa o espaço que sobrar, para a caixa de mensagem ficar sempre visível
@@ -1583,10 +1590,7 @@ async function manuel() {
   const aoFim = () => { if (celular()) { const ult = th.lastElementChild; ult?.scrollIntoView({ block: 'end' }); scrollBy(0, 12); } else th.scrollTop = th.scrollHeight; };
   const ajustar = () => { if (!document.body.contains(th)) return removeEventListener('resize', ajustar);
     if (celular()) { th.style.maxHeight = ''; th.style.minHeight = ''; return; }
-    const tabs = document.querySelector('nav.tabs'); const reserva = 12 + (tabs && getComputedStyle(tabs).display !== 'none' ? tabs.offsetHeight : 0);
-    const sobra = innerHeight - f.getBoundingClientRect().bottom - reserva + th.clientHeight;
-    const min = innerHeight < 500 ? 140 : 220;
-    th.style.maxHeight = Math.max(min, sobra) + 'px'; th.style.minHeight = Math.min(300, Math.max(min, sobra)) + 'px'; };
+    th.style.maxHeight = Math.max(320, Math.round(innerHeight * .6)) + 'px'; th.style.minHeight = '180px'; };
   // avatar vivo no topo do console
   const hostAv = document.getElementById('avatar-host');
   const av = hostAv ? abrirRosto({ host: hostAv, estado: estadoHumor(), aoToque: tocarAvatar }) : null;
@@ -1621,6 +1625,7 @@ async function manuel() {
       document.getElementById('pens')?.remove();
       th.insertAdjacentHTML('beforeend', bolha({ papel: 'manuel', texto: r.texto, meta: r.meta }));
       aoFim(); holoEstado(null);
+      { const frase = String(r.texto || '').replace(/[#*_>`]/g, '').split(/(?<=[.!?])\s/)[0]; if (frase) QG_ESC?.falar?.('manuel', frase.length > 70 ? frase.slice(0, 68) + '…' : frase, 5200); }
       if (CONV.config.fala_auto) falar(r.texto); else av?.olharPara(th.lastElementChild, 1800);
     } catch (e) {
       document.getElementById('pens')?.remove(); holoEstado(null); av?.pensar(false); av?.gesto('nao');
@@ -1631,6 +1636,7 @@ async function manuel() {
     b.disabled = false; if (!celular()) ta.focus();   // no celular o teclado não volta a cobrir a resposta
   };
   f.onsubmit = (e) => { e.preventDefault(); enviar(ta.value); };
+  window.QG_ENVIAR = (t) => { ta.closest('.doca-msg')?.scrollIntoView({ block: 'end', behavior: 'smooth' }); enviar(t); };
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !celular()) { e.preventDefault(); enviar(ta.value); } });
   document.querySelectorAll('[data-atalho]').forEach(b => b.onclick = () => enviar(b.dataset.atalho));
   { let pq = null; try { pq = sessionStorage.getItem('insa.manuel.pergunta'); sessionStorage.removeItem('insa.manuel.pergunta'); } catch {}
@@ -1680,13 +1686,14 @@ async function route(view) {
   if (view === 'gate') { history.replaceState(null, '', '#/'); return gate(); }
   // rota pedida explicitamente vence a do endereço (ex.: voltar ao cockpit depois de gravar)
   const alvo = (typeof view === 'string' && view) || location.hash.slice(2) || 'cockpit';
-  const [name, q] = alvo.split('?');
-  const v = ['cockpit', 'manuel', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
+  let [name, q] = alvo.split('?');
+  if (name === 'manuel') name = 'qg';   // o console do Manuel agora vive dentro do QG
+  const v = ['cockpit', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
   const hash = `#/${v}${q && v === name ? '?' + q : ''}`;
   if (hash !== location.hash) history.replaceState(null, '', hash);
   try {
     if (!S) await load();
-    await ({ cockpit, manuel, qg, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
+    await ({ cockpit, qg, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
     window.scrollTo(0, 0);
     if (!SAUDOU && !offline) { SAUDOU = true; setTimeout(() => saudacaoDiaria(), 700); }
     ligarEscutaSePreciso();
@@ -1695,7 +1702,7 @@ async function route(view) {
 }
 window.addEventListener('hashchange', () => { if (S || offline) route(); });
 // Atualiza o estado a cada 2 min com o app aberto e visível (cotações chegam pelo cron)
-setInterval(async () => { if (S && document.visibilityState === 'visible') { const v = (location.hash.slice(2) || 'cockpit').split('?')[0]; if (['registrar', 'radar', 'migracao', 'manuel'].includes(v)) return; try { await load(); if (['cockpit', 'posicoes'].includes(v)) route(); } catch {} } }, 120000);
+setInterval(async () => { if (S && document.visibilityState === 'visible') { const v = (location.hash.slice(2) || 'cockpit').split('?')[0]; if (['registrar', 'radar', 'migracao', 'qg'].includes(v)) return; try { await load(); if (['cockpit', 'posicoes'].includes(v)) route(); } catch {} } }, 120000);
 if (!DESK && !SHELL && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 if (SHELL) {
   SHELL.updateStatus().then(s => { UPD = s; });
