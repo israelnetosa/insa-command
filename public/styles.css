@@ -1037,3 +1037,18 @@ input, select, textarea { border-radius: 10px; }
 .qg-relatorios > summary .faint { margin-left: auto; letter-spacing: .04em; text-transform: none; font-family: var(--sans); }
 .qg-conversa { max-width: 760px; margin: 18px auto 0; }
 .qg-conversa .console { margin-top: 4px; }
+/* 2.26 · conversa dentro do terminal do Manuel (aba de cima) */
+.rosto-tecla { margin-left: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(120,220,255,.35); background: rgba(4,14,22,.75); color: #cdeefa;
+  font: 600 13px var(--sans); cursor: pointer; backdrop-filter: blur(8px); }
+.rosto-conversa { position: absolute; left: 0; right: 0; bottom: 0; height: min(68%, 640px); z-index: 6; overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 14px calc(12px + env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; border-top: 1px solid rgba(120,220,255,.3);
+  background: linear-gradient(180deg, rgba(8,24,36,.97), rgba(4,12,20,.99)); box-shadow: 0 -20px 50px rgba(0,0,0,.6);
+  transform: translateY(102%); transition: transform .38s cubic-bezier(.32,.72,0,1); }
+.rosto-conversa.aberta { transform: none; }
+.rc-topo { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; padding: 12px 2px 8px; background: rgba(8,24,36,.98); }
+.rc-topo::before { content: ''; position: absolute; left: 50%; top: 5px; width: 40px; height: 4px; border-radius: 4px; background: rgba(156,195,209,.35); transform: translateX(-50%); }
+.rc-topo b { font: 700 13px var(--head); letter-spacing: .18em; text-transform: uppercase; color: #cfeaf4; }
+.rc-fechar { min-height: 40px; color: var(--holo); font-size: 13px; }
+.rosto-conversa .doca-msg { position: sticky !important; bottom: 0 !important; background: rgba(4,12,20,.98); padding-top: 8px; }
+.rosto-conversa .thread { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
+.rosto-conversa .sessao, .rosto-conversa .ajuda-manuel { font-size: 12.5px; }

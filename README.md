@@ -16,6 +16,14 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.26 · O Manuel só na aba de cima
+
+- O console saiu do QG. O **QG** voltou a ser só a sala dos agentes: escritório vivo, elenco e relatórios do turno.
+- O **M.A.N.U.E.L.** vive na **aba de cima**, em todas as telas, inclusive no QG. Puxe ou toque e ele aparece em tela cheia, reagindo como de costume: rosto, humor, avisos, leitura do dia e "segure para falar".
+- Novo botão **⌨ escrever** no terminal: abre a conversa por texto por baixo do rosto, com histórico, atalhos, ＋ Operação e caixa de mensagem. "▾ ver o rosto" recolhe a conversa; as respostas continuam faladas e legendadas pelo rosto.
+- "Perguntar ao Manuel" num agente do QG e o botão "Falar com o Manuel" do Cockpit abrem o terminal já com a conversa.
+- Barra de baixo: Cockpit · QG · Pelotões · Radar · Mais.
+
 ## Novidades da 2.25 · QG e M.A.N.U.E.L. numa aba só
 
 - A aba **Manuel** saiu da barra: o console foi para dentro do **QG**, onde o Manuel já é o chefe que recebe os relatórios e assina o veredito.

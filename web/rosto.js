@@ -151,7 +151,7 @@ const pref3d = () => { try { return localStorage.getItem('insa.pref.rosto3d') !=
  * Abre o rosto em tela cheia. Devolve um controle:
  *  falar(texto, { audio, fala })  · posicao(charIndex) · ouvindo(bool, parcial) · legenda(t) · humor(estado) · fechar()
  */
-export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, telemetria = [], host = null } = {}) {
+export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, aoTeclado, telemetria = [], host = null } = {}) {
   // host: modo console (avatar embutido na página, sem tomar a tela)
   if (!host && ATUAL) { ATUAL.humor(estado); return ATUAL; }
   if (host && AVATAR) { AVATAR.humor(estado); AVATAR.montar(host); return AVATAR; }
@@ -167,7 +167,7 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
     <div class="rosto-topo"><span class="rosto-nome">M.A.N.U.E.L.</span><span class="rosto-estado" id="rosto-estado">em linha</span>
       <button type="button" class="rosto-x" aria-label="Fechar">✕</button></div>
     <div class="rosto-dados" id="rosto-dados" aria-live="polite"></div><div class="rosto-baixo"><p class="rosto-legenda" id="rosto-leg" aria-live="polite"></p>
-      ${aoMicrofone ? '<button type="button" class="rosto-mic" id="rosto-mic" aria-label="Segure para falar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-1.56A8 8 0 0 1 4 11.5a1 1 0 1 1 2 0 6 6 0 0 0 12 0z"/></svg>segure para falar</button>' : ''}</div>`;
+      ${aoMicrofone ? '<button type="button" class="rosto-mic" id="rosto-mic" aria-label="Segure para falar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 1 0-7 0v6A3.5 3.5 0 0 0 12 15zm6-3.5a1 1 0 1 1 2 0 8 8 0 0 1-7 7.94V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-1.56A8 8 0 0 1 4 11.5a1 1 0 1 1 2 0 6 6 0 0 0 12 0z"/></svg>segure para falar</button>' : ''}${aoTeclado && !host ? '<button type="button" class="rosto-tecla" aria-label="Escrever para o Manuel">⌨ escrever</button>' : ''}</div>`;
   if (host) host.appendChild(el); else { document.body.appendChild(el); document.documentElement.classList.add('com-rosto'); }
   const cv = el.querySelector('canvas.rosto-cv:not(.rosto-cv3d)'), ctx = cv.getContext('2d', { alpha: true, desynchronized: true });
   const cv3 = el.querySelector('.rosto-cv3d');
@@ -238,7 +238,7 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
   el.querySelector('.rosto-x').onclick = (e) => { e.stopPropagation(); fechar(); };
   if (!host) {   // terminal deslizante: puxar para cima recolhe o Manuel
     let y0 = null;
-    el.addEventListener('touchstart', (e) => { y0 = e.target.closest('.rosto-mic, .rosto-legenda') ? null : e.touches[0].clientY; }, { passive: true });
+    el.addEventListener('touchstart', (e) => { y0 = e.target.closest('.rosto-mic, .rosto-legenda, .rosto-conversa, .rosto-tecla') ? null : e.touches[0].clientY; }, { passive: true });
     el.addEventListener('touchmove', (e) => { if (y0 != null && y0 - e.touches[0].clientY > 70) { y0 = null; fechar(); } }, { passive: true });
   }
   const alvoTela = (cx, cy) => { const b = el.getBoundingClientRect(); return [Math.max(-1, Math.min(1, (cx - (b.left + b.width / 2)) / Math.max(160, b.width / 2))), Math.max(-1, Math.min(1, (cy - (b.top + b.height * 0.42)) / Math.max(160, b.height / 2)))]; };
@@ -246,6 +246,7 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, teleme
   el.addEventListener('pointerleave', () => { ponteiro = null; });
   const mic = el.querySelector('#rosto-mic');
   if (mic && aoMicrofone) aoMicrofone(mic);
+  el.querySelector('.rosto-tecla')?.addEventListener('click', (e) => { e.stopPropagation(); aoTeclado?.(); });
   // toques no avatar: um toque chama (ele olha e escuta), dois toques pedem a leitura do dia
   let toqueEspera = 0, ultimoToque = 0;
   el.addEventListener('click', (e) => {
