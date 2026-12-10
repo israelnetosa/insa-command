@@ -1019,6 +1019,6 @@ input, select, textarea { border-radius: 10px; }
 .pc-res { display: grid; justify-items: end; line-height: 1.25; }
 .pc-res small { font-size: 11.5px; font-weight: 500; opacity: .85; }
 .pc-sub { display: grid; gap: 1px; }
-.pc-preco { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pc-preco { white-space: normal; }
 .pc-preco i { font-style: normal; opacity: .6; margin: 0 2px; }
 .pc-preco b { font-weight: 600; }
