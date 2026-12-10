@@ -807,7 +807,7 @@ async function liveTick(forcar) {
   const L = LIVE, t = L.totais, pg = L.pregao;
   const flash = (r) => { const p = prev.get(r.ticker); return p == null || r.preco == null || p === r.preco ? '' : r.preco > p ? 'flash-up' : 'flash-down'; };
   el.innerHTML = `
-    <details class="sessao"><summary><i class="dot ${semChave ? '' : 'on'}"></i> ${semChave ? 'sem IA' : esc(ativo)} · hoje ${c.uso.locais || 0} locais · IA ${c.uso.chamadas}/${c.config.limite_diario}<span class="faint"> · sessão</span></summary><div class="livebar">
+    <div class="livebar">
       <span class="chip ${pg.aberto ? 'open' : ''}"><i class="dot ${pg.aberto ? 'on' : 'late'}"></i>${pg.aberto ? 'Pregão aberto' : 'Pregão fechado'}</span>
       <span class="faint">${pg.evento === 'fechamento' ? 'fecha' : 'abre'} em ${dur(pg.em - L.agora)} · ${new Date(pg.em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', hour: '2-digit', minute: '2-digit' })} (Brasília)</span>
       <span class="faint" style="margin-left:auto">atualizado ${new Date(L.agora).toLocaleTimeString('pt-BR')}</span>
@@ -1524,7 +1524,7 @@ async function manuel() {
       <div class="estado-ia" id="estado">Em prontidão</div>
       <p class="faint" style="margin:6px 0 0">Oficial de inteligência da carteira. Analisa, simula e pesquisa; lançamentos só com a sua confirmação.</p></div></div>`}
     ${semChave ? `<div class="banner">Nenhuma chave de IA configurada: só as respostas locais funcionam. <a href="#/ajustes">Cadastre a do Claude e/ou a do Gemini em Ajustes → Inteligência.</a></div>` : ''}
-    <div class="livebar">
+    <details class="sessao"><summary><i class="dot ${semChave ? '' : 'on'}"></i> ${semChave ? 'sem IA' : esc(ativo)} · hoje ${c.uso.locais || 0} locais · IA ${c.uso.chamadas}/${c.config.limite_diario}<span class="faint"> · sessão</span></summary><div class="livebar">
       <span class="chip ${semChave ? '' : 'open'}"><i class="dot ${semChave ? '' : 'on'}"></i>${semChave ? 'sem IA' : ativo + (c.chaves.claude && c.chaves.gemini ? ' + reserva' : '')}</span>
       <span class="faint">pesquisa: ${c.chaves.gemini ? 'Gemini + Google Search' : 'indisponível (sem chave Gemini)'}</span>
       <span class="faint">hoje: ${c.uso.locais || 0} locais (0 tokens) · IA ${c.uso.chamadas}/${c.config.limite_diario} · ${((c.uso.entrada + c.uso.saida) / 1000).toFixed(1)}k/${Math.round((c.config.limite_tokens || 150000) / 1000)}k tokens</span>
