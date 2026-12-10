@@ -803,7 +803,7 @@ body.falando .parar-voz { display: inline-grid !important; }
 .qg-esc { max-width: 620px; margin: 0 auto; }
 .esc-palco { position: relative; border-radius: 14px; overflow: hidden; border: 1px solid rgba(72,229,255,.35); box-shadow: 0 0 30px rgba(72,229,255,.10); background: #0d1330; }
 .esc-canvas { display: block; width: 100%; image-rendering: pixelated; }
-.esc-telao { position: absolute; left: calc(76 / 360 * 100%); top: calc(10 / 490 * 100%); width: calc(208 / 360 * 100%); height: calc(104 / 490 * 100%);
+.esc-telao { position: absolute; left: calc(42 / 360 * 100%); top: calc(8 / 512 * 100%); width: calc(276 / 360 * 100%); height: calc(128 / 512 * 100%);
   display: grid; grid-template-rows: 1fr auto; overflow: hidden; color: #e6f1ff; font-family: var(--mono, monospace);
   background: radial-gradient(120% 90% at 50% 0%, rgba(72,229,255,.10), transparent 70%); }
 .esc-telao::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px); }
@@ -830,7 +830,7 @@ body.falando .parar-voz { display: inline-grid !important; }
 .esc-fita-trilho span { margin-right: 14px; } .esc-fita-trilho b { color: #48e5ff; }
 @keyframes escFita { to { transform: translateX(-50%); } }
 .esc-camada { position: absolute; inset: 0; pointer-events: none; }
-.esc-alvo { position: absolute; width: calc(36 / 360 * 100%); height: calc(40 / 490 * 100%); pointer-events: auto; background: transparent; border: 0; border-radius: 10px; cursor: pointer; padding: 0; }
+.esc-alvo { position: absolute; width: calc(36 / 360 * 100%); height: calc(40 / 512 * 100%); pointer-events: auto; background: transparent; border: 0; border-radius: 10px; cursor: pointer; padding: 0; }
 .esc-alvo:focus-visible { outline: 2px solid #48e5ff; }
 .esc-bolha { position: absolute; transform: translate(-50%, -100%); max-width: 46%; padding: 4px 7px; border-radius: 8px; pointer-events: none; z-index: 2;
   background: rgba(3,8,16,.94); border: 1px solid var(--cor); color: #e6f1ff; font: 600 clamp(9.5px, 2.7vw, 12px)/1.3 var(--mono, monospace); box-shadow: 0 0 10px color-mix(in srgb, var(--cor) 35%, transparent);
@@ -1056,3 +1056,15 @@ input, select, textarea { border-radius: 10px; }
 .rc-limpar { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,120,132,.35); background: rgba(255,77,94,.08); color: #ffaab2; font: 600 12.5px var(--sans); cursor: pointer; }
 .desfazer { z-index: 1000 !important; }
 .com-rosto .desfazer { bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
+
+/* 2.27 · telão maior e curvo: conteúdo com folga nas curvas, tipografia que escala com a cena */
+.esc-telao { background: radial-gradient(140% 100% at 50% 50%, rgba(72,229,255,.08), transparent 70%), radial-gradient(60% 120% at 0% 50%, rgba(0,0,0,.35), transparent 60%), radial-gradient(60% 120% at 100% 50%, rgba(0,0,0,.35), transparent 60%); }
+.esc-telao-slide { padding: calc(17px * var(--k, 1)) calc(22px * var(--k, 1)) calc(4px * var(--k, 1)); gap: calc(3px * var(--k, 1)); }
+.esc-s-tit { font-size: calc(9.5px * var(--k, 1)); }
+.esc-s-grande { font-size: calc(17.5px * var(--k, 1)); white-space: normal; overflow: visible; line-height: 1.12; }
+.esc-s-sub { font-size: calc(9px * var(--k, 1)); }
+.esc-s-lista { font-size: calc(9.5px * var(--k, 1)); gap: 0 calc(10px * var(--k, 1)); }
+.esc-b span { font-size: calc(7px * var(--k, 1)); }
+.esc-s-barras { height: 58%; }
+.esc-spark { height: 38%; }
+.esc-fita { font-size: calc(8.5px * var(--k, 1)); line-height: 1.9; padding-bottom: calc(8px * var(--k, 1)); }

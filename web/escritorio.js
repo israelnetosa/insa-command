@@ -4,8 +4,8 @@
 // M.A.N.U.E.L. assina o veredito. Cada agente anda até a mesa do chefe e entrega o relatório.
 // Monitores, telão e relatórios usam os dados reais do cockpit (S) e do mercado (/api/market/live).
 
-const W = 360, H = 490, P = 2;   // mundo lógico e tamanho do "pixel"
-const ROW1 = 164, ROW2 = 266, ROW3 = 366, AISLE1 = 242, AISLE2 = 346, CORR = [120, 240];
+const W = 360, H = 512, P = 2;   // mundo lógico e tamanho do "pixel"
+const ROW1 = 186, ROW2 = 288, ROW3 = 388, AISLE1 = 264, AISLE2 = 368, CORR = [120, 240];
 
 // ── layout: mesa de cada agente (cx = centro da mesa, y = topo da mesa)
 const MESAS = {
@@ -18,6 +18,12 @@ const MESAS = {
   sentinela:      { cx: 60,  y: ROW3, row: 3, tipo: 'cofre' },
   correspondente: { cx: 300, y: ROW3, row: 3, tipo: 'antena' },
 };
+// telão curvo (visto de frente: o centro fica mais longe, as bordas de cima e de baixo se curvam para dentro)
+const TX = 42, TY = 8, TW = 276, TH = 128, CURVA = 8;
+function telaoCurvo(c, x, y, w, h, k, cor) {
+  c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + w / 2, y + k * 2, x + w, y); c.lineTo(x + w, y + h);
+  c.quadraticCurveTo(x + w / 2, y + h - k * 2, x, y + h); c.closePath(); if (cor) { c.fillStyle = cor; c.fill(); }
+}
 const ORDEM_TURNO = ['correspondente', 'batedor', 'intendente', 'inspetor', 'sentinela', 'escrivao', 'conselho'];
 const ENTREGA = { x: 252, y: AISLE1 - 26 };   // ao lado da mesa do chefe
 
@@ -221,15 +227,19 @@ export function montarEscritorio(host, opts) {
     cv.width = Math.round(w * dpr); cv.height = Math.round(w * H / W * dpr);
     cv.style.height = (w * H / W) + 'px';
     c.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0); c.imageSmoothingEnabled = false;
+    const tel = host.querySelector('.esc-telao'), k = w / W;
+    if (tel) { const tw = TW * k, th = TH * k, cv2 = CURVA * 2 * k;
+      tel.style.clipPath = `path('M0,0 Q${(tw / 2).toFixed(1)},${cv2.toFixed(1)} ${tw.toFixed(1)},0 L${tw.toFixed(1)},${th.toFixed(1)} Q${(tw / 2).toFixed(1)},${(th - cv2).toFixed(1)} 0,${th.toFixed(1)} Z')`;
+      tel.style.setProperty('--k', k.toFixed(3)); }
   }
   redimensionar(); const ro = new ResizeObserver(redimensionar); ro.observe(host);
 
   function cenario(t) {
     // parede do fundo
-    const gp = c.createLinearGradient(0, 0, 0, 128); gp.addColorStop(0, '#0d1330'); gp.addColorStop(1, '#18204a');
-    c.fillStyle = gp; c.fillRect(0, 0, W, 128);
-    for (let x = 0; x < W; x += 30) R(c, x, 0, 1, 124, 'rgba(255,255,255,.04)');
-    R(c, 0, 52, W, 1, 'rgba(72,229,255,.25)'); R(c, 0, 88, W, 1, 'rgba(72,229,255,.18)');
+    const gp = c.createLinearGradient(0, 0, 0, 150); gp.addColorStop(0, '#0d1330'); gp.addColorStop(1, '#18204a');
+    c.fillStyle = gp; c.fillRect(0, 0, W, 150);
+    for (let x = 0; x < W; x += 30) R(c, x, 0, 1, 146, 'rgba(255,255,255,.04)');
+    R(c, 0, 60, W, 1, 'rgba(72,229,255,.22)'); R(c, 0, 104, W, 1, 'rgba(72,229,255,.15)');
     // flâmulas do INSA
     for (const bx of [16, 318]) {
       R(c, bx - 2, 16, 30, 2, '#3a4466');
@@ -238,24 +248,30 @@ export function montarEscritorio(host, opts) {
       c.fillStyle = '#ffb347'; c.beginPath(); for (let k = 0; k < 6; k++) { const an = Math.PI / 3 * k + Math.PI / 6; c.lineTo(bx + 13 + Math.cos(an) * 7, 38 + Math.sin(an) * 7); } c.closePath(); c.fill();
       R(c, bx + 11, 36, 4, 4, '#03070d');
     }
-    planta(c, 2, 86, t); planta(c, 336, 86, t + 500);
+    planta(c, 2, 108, t); planta(c, 336, 108, t + 500);
     // neon
     const neon = .55 + Math.sin(t / 700) * .15;
-    R(c, 0, 124, W, 3, `rgba(72,229,255,${neon})`); R(c, 0, 127, W, 2, 'rgba(72,229,255,.12)');
+    R(c, 0, 146, W, 3, `rgba(72,229,255,${neon})`); R(c, 0, 149, W, 2, 'rgba(72,229,255,.12)');
     // moldura do telão (o conteúdo é HTML por cima)
-    R(c, 74, 8, 212, 108, '#2a3150'); R(c, 76, 10, 208, 104, '#030812');
-    R(c, 170, 116, 20, 6, '#2a3150');
+    telaoCurvo(c, TX - 3, TY - 3, TW + 6, TH + 6, CURVA + 1, '#2a3150');
+    telaoCurvo(c, TX - 1, TY - 1, TW + 2, TH + 2, CURVA, '#0b1224');
+    telaoCurvo(c, TX, TY, TW, TH, CURVA, '#030812');
+    R(c, 168, TY + TH + 2, 24, 8, '#2a3150'); R(c, 160, TY + TH + 9, 40, 3, '#2a3150');
+    // reflexo de vidro curvo
+    c.save(); c.globalCompositeOperation = 'lighter'; const rf = c.createLinearGradient(TX, 0, TX + TW, 0);
+    rf.addColorStop(0, 'rgba(72,229,255,.10)'); rf.addColorStop(.5, 'rgba(72,229,255,0)'); rf.addColorStop(1, 'rgba(72,229,255,.10)');
+    c.fillStyle = rf; telaoCurvo(c, TX, TY, TW, TH, CURVA, null); c.fill(); c.restore();
     // piso
-    for (let y = 129; y < H; y += 18) for (let x = 0; x < W; x += 18) R(c, x, y, 18, 18, ((x + y) / 18) % 2 ? '#141a3c' : '#171e44');
-    const gl = c.createRadialGradient(W / 2, 300, 10, W / 2, 300, 240); gl.addColorStop(0, 'rgba(72,229,255,.08)'); gl.addColorStop(1, 'rgba(0,0,0,.25)');
-    c.fillStyle = gl; c.fillRect(0, 129, W, H - 129);
+    for (let y = 151; y < H; y += 18) for (let x = 0; x < W; x += 18) R(c, x, y, 18, 18, ((x + y) / 18) % 2 ? '#141a3c' : '#171e44');
+    const gl = c.createRadialGradient(W / 2, 330, 10, W / 2, 330, 250); gl.addColorStop(0, 'rgba(72,229,255,.08)'); gl.addColorStop(1, 'rgba(0,0,0,.25)');
+    c.fillStyle = gl; c.fillRect(0, 151, W, H - 151);
     // sala de estar no centro de baixo
-    R(c, 128, 396, 104, 70, 'rgba(72,229,255,.05)');
-    R(c, 136, 434, 88, 22, '#4a2a22'); R(c, 136, 430, 88, 8, '#5e372c'); R(c, 132, 432, 8, 24, '#5e372c'); R(c, 220, 432, 8, 24, '#5e372c');
-    R(c, 156, 406, 48, 14, '#1d2540'); R(c, 158, 408, 44, 2, '#33406a');
+    R(c, 128, 418, 104, 70, 'rgba(72,229,255,.05)');
+    R(c, 136, 456, 88, 22, '#4a2a22'); R(c, 136, 452, 88, 8, '#5e372c'); R(c, 132, 454, 8, 24, '#5e372c'); R(c, 220, 454, 8, 24, '#5e372c');
+    R(c, 156, 428, 48, 14, '#1d2540'); R(c, 158, 430, 44, 2, '#33406a');
     // caneca de café fumegando
-    R(c, 176, 402, 6, 5, '#e6f1ff'); if (!reduzir) for (let k = 0; k < 3; k++) R(c, 177 + Math.sin(t / 300 + k) * 1.5, 394 - k * 3 - (t / 120 % 3), 1, 2, 'rgba(230,241,255,.35)');
-    planta(c, 112, 414, t + 200); planta(c, 230, 414, t + 800);
+    R(c, 176, 424, 6, 5, '#e6f1ff'); if (!reduzir) for (let k = 0; k < 3; k++) R(c, 177 + Math.sin(t / 300 + k) * 1.5, 416 - k * 3 - (t / 120 % 3), 1, 2, 'rgba(230,241,255,.35)');
+    planta(c, 112, 436, t + 200); planta(c, 230, 436, t + 800);
   }
 
   const dadosTela = (id) => {
@@ -390,7 +406,7 @@ export function montarEscritorio(host, opts) {
       const alvo = camada.querySelector(`[data-ag="${a.id}"]`), b = camada.querySelector(`[data-b="${a.id}"]`);
       pos(alvo, a.x - 6, a.y - 6);
       const ag = mapa()[a.id]; alvo.setAttribute('aria-label', `${ag?.nome || a.id}: ${ag?.linha || ''}`);
-      if (a.bolha && agora < a.bolhaAte) { if (b.hidden || b.textContent !== a.bolha) { b.textContent = a.bolha; b.hidden = false; b.style.setProperty('--cor', ag?.cor || '#48e5ff'); } pos(b, Math.max(26, Math.min(W - 26, a.x + 12)), a.y - 4); b.classList.toggle('baixo', a.y < 120); }
+      if (a.bolha && agora < a.bolhaAte) { if (b.hidden || b.textContent !== a.bolha) { b.textContent = a.bolha; b.hidden = false; b.style.setProperty('--cor', ag?.cor || '#48e5ff'); } pos(b, Math.max(26, Math.min(W - 26, a.x + 12)), a.y - 4); b.classList.toggle('baixo', a.y < 142); }
       else if (!b.hidden) { b.hidden = true; a.bolha = null; }
     }
     trocarSlide(false);
