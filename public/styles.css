@@ -1052,3 +1052,7 @@ input, select, textarea { border-radius: 10px; }
 .rosto-conversa .doca-msg { position: sticky !important; bottom: 0 !important; background: rgba(4,12,20,.98); padding-top: 8px; }
 .rosto-conversa .thread { max-height: none !important; min-height: 0 !important; overflow: visible !important; }
 .rosto-conversa .sessao, .rosto-conversa .ajuda-manuel { font-size: 12.5px; }
+.rc-acoes { display: flex; align-items: center; gap: 6px; }
+.rc-limpar { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(255,120,132,.35); background: rgba(255,77,94,.08); color: #ffaab2; font: 600 12.5px var(--sans); cursor: pointer; }
+.desfazer { z-index: 1000 !important; }
+.com-rosto .desfazer { bottom: calc(150px + env(safe-area-inset-bottom)) !important; }
