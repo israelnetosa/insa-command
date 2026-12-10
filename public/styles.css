@@ -1022,3 +1022,18 @@ input, select, textarea { border-radius: 10px; }
 .pc-preco { white-space: normal; }
 .pc-preco i { font-style: normal; opacity: .6; margin: 0 2px; }
 .pc-preco b { font-weight: 600; }
+/* 2.25 · QG + M.A.N.U.E.L. numa aba só */
+.mesa-manuel { max-width: 620px; margin: 14px auto 0; padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(255,179,71,.28);
+  background: radial-gradient(120% 140% at 100% 0%, rgba(255,179,71,.10), transparent 55%), var(--vidro); box-shadow: var(--sombra); }
+.mesa-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.mesa-lbl { font: 600 11.5px var(--head); letter-spacing: .22em; text-transform: uppercase; color: var(--reator); }
+.mesa-leitura { margin: 10px 0 0; font: 450 15.5px/1.6 var(--sans); color: #e3f6fd; }
+.pill.ambar { color: #ffcf8a; background: rgba(255,179,71,.10); border-color: rgba(255,179,71,.32); }
+.qg-relatorios > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; cursor: pointer; min-height: 44px; list-style: none;
+  font: 700 13px var(--head); letter-spacing: .16em; text-transform: uppercase; color: #cfeaf4; }
+.qg-relatorios > summary::-webkit-details-marker { display: none; }
+.qg-relatorios > summary::after { content: '▸'; color: var(--holo); transition: transform .2s; }
+.qg-relatorios[open] > summary::after { transform: rotate(90deg); }
+.qg-relatorios > summary .faint { margin-left: auto; letter-spacing: .04em; text-transform: none; font-family: var(--sans); }
+.qg-conversa { max-width: 760px; margin: 18px auto 0; }
+.qg-conversa .console { margin-top: 4px; }

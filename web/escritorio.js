@@ -412,6 +412,7 @@ export function montarEscritorio(host, opts) {
   return {
     atualizar(novoS, novoLive, novosAg) { if (novoS) S = novoS; if (novoLive) { LIVE = novoLive; montarFita(); } if (novosAg) AG = novosAg; SLIDES = slides(); },
     turno: () => { ultimoTurno = 0; if (!emTurno) turno(); },
+    falar: (id, texto, ms) => falar(id, texto, ms),
     emTurno: () => emTurno,
     parar,
   };

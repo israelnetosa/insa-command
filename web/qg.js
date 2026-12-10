@@ -121,7 +121,7 @@ export function agentesQG(S, extra = {}) {
     detalhes: [
       ...ag.map(a => `${a.nome}: ${a.linha}.`),
       'Nenhum agente envia ordem: a execução é sempre sua, na corretora.',
-    ], perguntar: 'Leitura do dia', tela: 'manuel' });
+    ], perguntar: 'Leitura do dia' });
 
   for (const a of ag) { a.cor = COR[a.id]; a.detalhes = a.detalhes.filter(Boolean); }
   return ag;
