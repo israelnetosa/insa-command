@@ -2,6 +2,7 @@
 import { ophanim, ligarOphanim } from './ophanim.js';
 import { paraFala, tomDaFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp, masterizar, vozGuardada, guardarVoz } from './voz.js';
+import { boasVindas } from './onboarding.js';
 import { sincronizarCerebro, escolherCofre, iniciarCerebro, temCofreNoAparelho } from './cerebro.js';
 import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
@@ -58,25 +59,61 @@ async function gate() {
   try { sess = await api('/api/session'); } catch { sess = { autenticado: false, configurado: true }; }
   if (sess.autenticado) return route(location.hash.slice(2) || 'cockpit');
   if (sess.desktop) return pinGate(sess);
-  const novo = !sess.configurado;
-  const rotuloPadrao = /android/i.test(navigator.userAgent) ? 'Celular Android' : /windows/i.test(navigator.userAgent) ? 'PC Windows' : 'Aparelho';
+  const novo = !sess.configurado, cliente = sess.edicao === 'cliente';
+  const rotuloPadrao = /android/i.test(navigator.userAgent) ? 'Celular Android' : /windows/i.test(navigator.userAgent) ? 'PC Windows' : /iphone/i.test(navigator.userAgent) ? 'iPhone' : /ipad/i.test(navigator.userAgent) ? 'iPad' : 'Aparelho';
+  // iPhone no Safari: o app instalado na tela de início guarda a sessão à parte; instalar antes de entrar evita entrar duas vezes
+  const ehIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  let pularInstalacao = false; try { pularInstalacao = sessionStorage.getItem('insa.pular.instalar') === '1'; } catch {}
+  if (ehIOS && !standalone && !pularInstalacao) {
+    $app.innerHTML = `<div class="gate"><div class="card"><div class="mira">${EMBLEM.replace('<svg', '<svg class="emb"')}</div>
+      <div class="eyebrow" style="justify-content:center">INSA / Centro de comando</div>
+      <h1 style="margin-bottom:6px">Instale no seu iPhone</h1>
+      <p class="muted">O INSA Command funciona como um app: tela cheia, ícone próprio e o Manuel sempre à mão.</p>
+      <ol class="ob-lista" style="text-align:left"><li>Toque em <b>Compartilhar</b> (o quadrado com a seta, na barra do Safari).</li><li>Escolha <b>Adicionar à Tela de Início</b> e confirme.</li><li>Abra pelo ícone <b>INSA</b> e digite o seu código lá.</li></ol>
+      <div class="actions" style="justify-content:center"><button class="linkbtn" id="pular">Continuar no Safari mesmo assim</button></div></div></div>`;
+    document.getElementById('pular').onclick = () => { try { sessionStorage.setItem('insa.pular.instalar', '1'); } catch {} gate(); };
+    return;
+  }
   $app.innerHTML = `<div class="gate"><div class="card"><div class="mira">${EMBLEM.replace('<svg', '<svg class="emb"')}</div>
     <div class="eyebrow" style="justify-content:center">INSA / Centro de comando</div>
-    <h1 style="margin-bottom:6px">${novo ? 'Primeira conexão' : 'Conectar este aparelho'}</h1>
-    <p class="muted">${novo ? 'Digite o código de configuração da sua nuvem (o INSA_SETUP_TOKEN que você criou no GitHub).' : 'Num aparelho já conectado, abra Ajustes → Aparelhos → Gerar código, e digite os 8 dígitos aqui.'}</p>
+    <h1 style="margin-bottom:6px">${novo ? (cliente ? 'Bem-vindo ao comando' : 'Primeira conexão') : 'Conectar este aparelho'}</h1>
+    <p class="muted">${novo ? (cliente ? 'Digite o código de convite que você recebeu. Este aparelho passa a ser o do Comandante desta nuvem.' : 'Digite o código de configuração da sua nuvem (o INSA_SETUP_TOKEN que você criou no GitHub).') : 'Num aparelho já conectado, abra Ajustes → Aparelhos → Gerar código, e digite os 8 dígitos aqui.'}</p>
     <form id="parf">
-      ${novo ? '<label>Código de configuração<input name="cod" type="password" autocomplete="off" required></label>'
+      ${novo && cliente ? '<label>Código de convite<input name="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required></label><label style="margin-top:10px">Como o Manuel deve chamá-lo?<input name="nome" autocomplete="given-name" maxlength="40" placeholder="Seu nome" required></label>'
+        : novo ? '<label>Código de configuração<input name="cod" type="password" autocomplete="off" required></label>'
         : '<label>Código de pareamento<input name="cod" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{8,10}" maxlength="10" required placeholder="00000000"></label>'}
-      <label style="margin-top:10px">Nome deste aparelho<input name="rotulo" value="${esc(rotuloPadrao)}" maxlength="60"></label>
-      <div class="actions"><button class="btn" style="width:100%">${novo ? 'Configurar e entrar' : 'Conectar'}</button></div></form>
+      ${cliente && novo ? `<input type="hidden" name="rotulo" value="${esc(rotuloPadrao)}">` : `<label style="margin-top:10px">Nome deste aparelho<input name="rotulo" value="${esc(rotuloPadrao)}" maxlength="60"></label>`}
+      <div class="actions"><button class="btn" style="width:100%">${novo ? (cliente ? 'Entrar' : 'Configurar e entrar') : 'Conectar'}</button></div></form>
     <p class="faint" id="msg" role="alert" style="margin-top:14px"></p></div></div>`;
   const f = document.getElementById('parf'); f.cod.focus();
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = f.querySelector('button'); const msg = document.getElementById('msg'); msg.textContent = ''; b.disabled = true;
     try {
-      await api(novo ? '/api/auth/dispositivo/configurar' : '/api/auth/dispositivo/parear', { method: 'POST', body: novo ? { setupToken: f.cod.value, rotulo: f.rotulo.value } : { codigo: f.cod.value, rotulo: f.rotulo.value } });
-      S = null; await boot(); route('cockpit');
+      await api(novo ? '/api/auth/dispositivo/configurar' : '/api/auth/dispositivo/parear', { method: 'POST', body: novo ? { setupToken: f.cod.value, rotulo: f.rotulo.value, nome: f.nome?.value } : { codigo: f.cod.value, rotulo: f.rotulo.value } });
+      S = null; await boot(); route(cliente && novo ? 'boasvindas' : 'cockpit');
     } catch (err) { msg.textContent = err.message; f.cod.value = ''; f.cod.focus(); b.disabled = false; }
+  };
+}
+
+// PC de cliente: entra direto na nuvem dele (convite no 1º aparelho, código de 8 dígitos nos seguintes)
+function conviteDesktop() {
+  $app.innerHTML = `<div class="gate"><div class="card"><div class="mira">${EMBLEM.replace('<svg', '<svg class="emb"')}</div>
+    <div class="eyebrow" style="justify-content:center">INSA / Centro de comando</div>
+    <h1 style="margin-bottom:6px">Conectar à sua nuvem</h1>
+    <p class="muted">Use o endereço e o código que você recebeu. Se outro aparelho seu já está conectado, gere lá um código de 8 dígitos (Ajustes → Aparelhos).</p>
+    <form id="cvf"><label>Endereço<input name="url" type="url" placeholder="https://insa-….workers.dev" required></label>
+      <label style="margin-top:10px">Código de convite ou de 8 dígitos<input name="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
+      <label style="margin-top:10px">Como o Manuel deve chamá-lo? (só no primeiro aparelho)<input name="nome" maxlength="40" autocomplete="given-name"></label>
+      <div class="actions"><button class="btn" style="width:100%">Conectar</button></div></form>
+    <div class="actions" style="justify-content:center"><button type="button" class="linkbtn" id="voltar">Voltar</button></div>
+    <p class="faint" id="msg" role="alert" style="margin-top:14px"></p></div></div>`;
+  document.getElementById('voltar').onclick = () => gate();
+  const f = document.getElementById('cvf'); f.url.focus();
+  f.onsubmit = async (e) => {
+    e.preventDefault(); const b = f.querySelector('button'); const msg = document.getElementById('msg'); msg.textContent = ''; b.disabled = true; b.textContent = 'Conectando…';
+    try { const r = await window.insaDesktop.conectarNuvem(f.url.value, f.cod.value, f.nome.value); msg.textContent = r?.mensagem || 'Conectado. Abrindo…'; }
+    catch (err) { msg.textContent = String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, ''); b.disabled = false; b.textContent = 'Conectar'; }
   };
 }
 
@@ -90,7 +127,9 @@ function pinGate(sess) {
     <form id="pinf"><label>PIN<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6,12}" minlength="6" maxlength="12" autocomplete="off" required autofocus></label>
       ${novo ? '<label style="margin-top:10px">Repita o PIN<input name="pin2" type="password" inputmode="numeric" minlength="6" maxlength="12" autocomplete="off" required></label>' : ''}
       <div class="actions"><button class="btn" style="width:100%">${novo ? 'Criar PIN e entrar' : 'Desbloquear'}</button></div></form>
+    ${novo ? '<div class="actions" style="justify-content:center"><button type="button" class="btn ghost" id="convite" style="width:100%">Tenho um convite / Conectar à minha nuvem</button></div>' : ''}
     <p class="faint" id="msg" role="alert" style="margin-top:14px"></p></div></div>`;
+  document.getElementById('convite')?.addEventListener('click', () => conviteDesktop());
   const f = document.getElementById('pinf'); f.pin.focus();
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = f.querySelector('button'); const msg = document.getElementById('msg'); msg.textContent = '';
@@ -335,7 +374,7 @@ async function qg() {
   const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
   let ag = agentesQG(S, QG_EXTRA);
   const vered = () => (ag.find(a => a.id === 'manuel')?.linha || '').replace(/^Veredito:\s*/, '');
-  frame('qg', `<div class="eyebrow">INSA Dividend Army · Quartel-general</div>
+  frame('qg', `<div class="eyebrow">${S?.edicao === 'cliente' ? 'INSA Command' : 'INSA Dividend Army'} · Quartel-general</div>
     <h1>O QG em operação.</h1>
     <div class="qg-barra"><span class="qg-turno" id="qg-turno">Preparando o turno…</span><button class="btn ghost sm" id="qg-novo">Novo turno agora</button></div>
     <div class="qg-esc" id="qg-esc"></div>
@@ -687,6 +726,10 @@ function ajustes() {
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-saudacao" style="width:auto;min-height:0" ${pref('saudacao') ? 'checked' : ''}> Cumprimento com o relatório do dia (1 vez por dia, ao abrir)</label>
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-escuta" style="width:auto;min-height:0" ${pref('escuta', false) ? 'checked' : ''}> Atender ao "Hey Manuel" com o app aberto (escuta no próprio aparelho; baixa ~31 MB na primeira vez)</label>
           <div class="actions"><button class="btn ghost" id="cfgsave">Salvar configuração</button><button class="btn ghost" id="voztest">Testar voz</button><button class="btn ghost" id="saudtest">Cumprimento agora</button></div></details></div>
+      ${S?.edicao === 'cliente' ? `<div class="card"><h2>Primeiro acesso</h2><p class="muted">Reveja com o Manuel como o comando funciona e como instalar nos seus aparelhos. A carteira já gravada não é alterada.</p><div class="actions"><button class="btn ghost" id="rever-ob">Rever com o Manuel</button></div></div>`
+        : DESK ? '' : `<div class="card" id="clientes-card"><h2>Clientes</h2><p class="muted">Cada cliente tem uma nuvem só dele (servidor e banco próprios). Digite o identificador da nuvem para ver o endereço, o código de convite e a mensagem pronta para enviar.</p>
+        <form id="clif" class="inline"><label>Identificador<input name="slug" value="cliente-01" pattern="[a-z0-9-]{1,24}" maxlength="24" required></label><button class="btn ghost">Ver convite</button></form>
+        <div id="cli-res"></div></div>`}
       <div class="card" id="cerebro-card"><h2>Cérebro · Obsidian</h2><p class="muted">O Manuel lê as notas do seu cofre (teses, estudos, regras) para responder, escreve o diário do dia em <b>INSA Command/Diário</b> e usa esse diário como memória de longo prazo. O cofre fica no seu PC; a nuvem guarda só um índice das notas, só para o Manuel.</p>
         <p id="cerebro-st" class="faint">Carregando…</p>
         <div class="actions">${temCofreNoAparelho() ? '<button class="btn ghost" id="cerebro-pasta">Escolher pasta do cofre</button><button class="btn ghost" id="cerebro-sync">Sincronizar agora</button>' : ''}</div></div>
@@ -783,6 +826,18 @@ function ajustes() {
     vozap.innerHTML = '<option value="">automática (masculina, se houver)</option>' + vs.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); };
   listarVozes(); if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = listarVozes;
   vozap?.addEventListener('change', () => { try { localStorage.setItem('insa.voz.aparelho', vozap.value); } catch {} });
+  document.getElementById('rever-ob')?.addEventListener('click', async () => { await api('/api/perfil', { method: 'POST', body: { etapa: 0 } }).catch(() => null); S.perfil = { ...(S.perfil || {}), etapa: 0 }; primeiroAcesso(); });
+  document.getElementById('clif')?.addEventListener('submit', async (e) => {
+    e.preventDefault(); const box = document.getElementById('cli-res'); box.innerHTML = '<p class="faint">Consultando…</p>';
+    try {
+      const r = await api('/api/admin/convite', { method: 'POST', body: { slug: e.target.slug.value.trim().toLowerCase() } });
+      const msg = `Olá! O seu INSA Command está pronto.\n\n1) No iPhone, abra no Safari: ${r.url}\n   Toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n   No PC com Windows, instale: https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n2) Código de convite: ${r.codigo}\n3) O Manuel, seu mentor, conduz o resto.\n\nGuarde este código: ele vale só para o primeiro aparelho.`;
+      box.innerHTML = `<p>${r.no_ar ? (r.ja_ativado ? '<span class="tag">no ar · já ativada pelo cliente</span>' : '<span class="tag">no ar · aguardando o cliente</span>') : '<span class="tag espera">ainda não publicada</span>'}</p>
+        <p>Endereço: <code>${esc(r.url)}</code><br>Convite: <b class="ob-codigo">${esc(r.codigo)}</b></p>
+        <textarea readonly rows="9" style="width:100%">${esc(msg)}</textarea><div class="actions"><button type="button" class="btn ghost" id="cli-copiar">Copiar mensagem</button></div>`;
+      document.getElementById('cli-copiar').onclick = () => navigator.clipboard?.writeText(msg).then(() => toast('Mensagem copiada.'), () => toast('Selecione e copie o texto.'));
+    } catch (err) { box.innerHTML = `<p class="faint">${esc(err.message)}</p>`; }
+  });
   const cerebroStatus = async (extra = '') => {
     const el = document.getElementById('cerebro-st'); if (!el) return;
     try {
@@ -1494,7 +1549,7 @@ function vigiar(live = null) {
   if (PUXA) PUXA.dataset.n = AVISOS.length || '';
   const assinatura = AVISOS.map(a => a.id).sort().join('|');
   let jaAvisou = false; try { jaAvisou = sessionStorage.getItem('insa.avisos.toast') === assinatura; sessionStorage.setItem('insa.avisos.toast', assinatura); } catch {}
-  if (AVISOS.length > antes && !jaAvisou) {
+  if (AVISOS.length > antes && !jaAvisou && !(S?.edicao === 'cliente' && !S?.perfil?.onboarding_em)) {   // no primeiro acesso, nada interrompe o Manuel
     const r = rostoAberto();
     if (r) { r.humor({ ...estadoHumor(), alertas: AVISOS.length }); r.gesto('duvida'); }
     toast(`M.A.N.U.E.L.: ${AVISOS.length === 1 ? 'um aviso' : AVISOS.length + ' avisos'}. ${r ? 'Toque no rosto dele.' : 'Toque no ponto do topo.'}`, 5000);
@@ -1722,17 +1777,28 @@ async function atualizarSilencioso() {
   if (novos.length === abertos.length) novos.forEach((d, i) => { d.open = abertos[i]; });
   scrollTo({ top: y, behavior: 'instant' });
 }
+// ───────── primeiro acesso (cliente): o Manuel conduz ─────────
+function primeiroAcesso() {
+  boasVindas({ S, api, falar, pararFala, esc, brl, toast,
+    frameSimples: (html) => { $app.innerHTML = `<main class="ob-wrap">${html}</main>`; },
+    concluir: async () => { S = null; await load(); SAUDOU = false; history.replaceState(null, '', '#/cockpit'); route('cockpit'); } });
+}
+
 async function route(view, { silencioso = false } = {}) {
   if (view === 'gate') { history.replaceState(null, '', '#/'); return gate(); }
   // rota pedida explicitamente vence a do endereço (ex.: voltar ao cockpit depois de gravar)
   const alvo = (typeof view === 'string' && view) || location.hash.slice(2) || 'cockpit';
   let [name, q] = alvo.split('?');
   if (name === 'manuel') { name = curView() === 'manuel' ? 'cockpit' : curView(); setTimeout(() => abrirConversa(), 350); }   // o Manuel vive na aba de cima
-  const v = ['cockpit', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao'].includes(name) ? name : 'cockpit';
+  if (!S && !offline) { try { await load(); } catch (e) { if (e.message === 'Sessão expirada.') return; } }
+  // cliente sem primeiro acesso concluído: o Manuel conduz o onboarding antes de qualquer tela
+  if (S?.edicao === 'cliente' && !S?.perfil?.onboarding_em) name = 'boasvindas';
+  const v = ['cockpit', 'qg', 'radar', 'posicoes', 'registrar', 'estrategia', 'razao', 'plano', 'ajustes', 'migracao', 'boasvindas'].includes(name) ? name : 'cockpit';
   const hash = `#/${v}${q && v === name ? '?' + q : ''}`;
   if (hash !== location.hash) history.replaceState(null, '', hash);
   try {
     if (!S) await load();
+    if (v === 'boasvindas') { primeiroAcesso(); VISTA_ATUAL = v; return; }
     await ({ cockpit, qg, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
     if (!silencioso && VISTA_ATUAL !== v + (q || '')) window.scrollTo(0, 0);
     VISTA_ATUAL = v + (q || '');

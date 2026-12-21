@@ -177,8 +177,10 @@ function wireIpc(lock: ReturnType<typeof createLock>) {
   ipcMain.handle('insa:lock', () => { lock.lock(); return true; });
 
   // Conecta este PC à nuvem: entra (configuração ou pareamento), envia o razão local se a nuvem estiver vazia e passa a abrir a nuvem.
-  ipcMain.handle('insa:nuvem:conectar', async (_e, urlTxt: string, codigo: string) => {
-    guard();
+  ipcMain.handle('insa:nuvem:conectar', async (_e, urlTxt: string, codigo: string, nome?: string) => {
+    // instalação nova (sem PIN): o cliente conecta direto à nuvem dele com o convite, sem criar banco local
+    const semPin = !(await db.prepare(`SELECT 1 FROM settings WHERE chave = 'pin'`).first().catch(() => null));
+    if (!semPin) guard();
     const url = normalizarUrl(urlTxt);
     const chamar = async (path: string, init: RequestInit = {}, token?: string) => {
       let r: Response;
@@ -194,7 +196,7 @@ function wireIpc(lock: ReturnType<typeof createLock>) {
     const digitos = codigo.replace(/\D/g, '');
     const entrada = sess.configurado
       ? await chamar('/api/auth/dispositivo/parear?token=1', { method: 'POST', body: JSON.stringify({ codigo: digitos, rotulo: 'PC Windows' }) })
-      : await chamar('/api/auth/dispositivo/configurar?token=1', { method: 'POST', body: JSON.stringify({ setupToken: codigo, rotulo: 'PC Windows' }) });
+      : await chamar('/api/auth/dispositivo/configurar?token=1', { method: 'POST', body: JSON.stringify({ setupToken: codigo, rotulo: 'PC Windows', nome: String(nome ?? '').slice(0, 40) }) });
     const token: string = entrada.token;
     // dados locais → nuvem (só se a nuvem estiver vazia)
     const [movs, assets, settings] = await db.batch([
@@ -203,7 +205,8 @@ function wireIpc(lock: ReturnType<typeof createLock>) {
     const st: Record<string, unknown> = {};
     for (const r of settings.results) if (!['pin', 'update_feed', 'nuvem'].includes(r.chave)) st[r.chave] = JSON.parse(r.valor);
     let mensagem: string;
-    try {
+    if (semPin) mensagem = 'Conectado. Abrindo o seu centro de comando…';   // instalação nova: nada local para enviar
+    else try {
       const r = await chamar('/api/admin/import-completo', { method: 'POST', body: JSON.stringify({ movements: movs.results, assets: assets.results, settings: st }) }, token);
       mensagem = `Carteira enviada: ${r.lancamentos} lançamentos e ${r.ativos} ativos. Abrindo a nuvem…`;
     } catch (e) {

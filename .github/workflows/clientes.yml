@@ -1,0 +1,70 @@
+# Nuvens de clientes: cada cliente tem um Worker e um banco D1 só dele (isolamento total), com a edição "cliente"
+# (matriz limpa do Método INSA, onboarding conduzido pelo Manuel, sem nada do dono).
+# - Rodar à mão com um identificador novo cria a nuvem dele.
+# - A cada versão nova, todas as nuvens de clientes.json recebem o mesmo código.
+# O código de convite é derivado do INSA_SETUP_TOKEN (scripts/convite.ts): nenhum segredo novo e nada aparece no log.
+name: Nuvens de clientes
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'web/**', 'public/**', 'migrations/**', 'wrangler.jsonc', 'package.json', 'clientes.json', 'scripts/convite.ts', '.github/workflows/clientes.yml']
+  workflow_dispatch:
+    inputs:
+      slug:
+        description: 'Identificador da nuvem do cliente (minúsculas, números e hífen; ex.: cliente-01). Vazio = atualizar todas.'
+        required: false
+permissions:
+  contents: read
+concurrency:
+  group: nuvens-clientes
+  cancel-in-progress: false
+jobs:
+  clientes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      INSA_SETUP_TOKEN: ${{ secrets.INSA_SETUP_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Lista de nuvens
+        id: lista
+        run: |
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID INSA_SETUP_TOKEN; do
+            v=$(printf '%s' "${!k}" | tr -d '[:space:]'); echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"
+          done
+          slugs=$(node -e 'const l=require("./clientes.json").clientes||[];const x=(process.argv[1]||"").trim();if(x&&!l.includes(x))l.push(x);console.log(l.join(" "))' "${{ github.event.inputs.slug }}")
+          for s in $slugs; do echo "$s" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$' || { echo "::error::Identificador inválido: $s"; exit 1; }; done
+          echo "slugs=$slugs" >> "$GITHUB_OUTPUT"; echo "Nuvens: $slugs"
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run check && npm run build:web && bash scripts/modelo-voz.sh
+      - name: Publicar cada nuvem
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
+        run: |
+          set -euo pipefail
+          uuid() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);process.stdout.write(d?d.uuid:"")})' "$1"; }
+          for slug in ${{ steps.lista.outputs.slugs }}; do
+            nome="insa-$slug"
+            echo "::group::$nome"
+            id=$(uuid "$nome"); if [ -z "$id" ]; then npx wrangler d1 create "$nome"; id=$(uuid "$nome"); fi
+            # configuração da nuvem do cliente: mesmo código, outro nome, outro banco, edição "cliente"
+            node -e '
+              const f=require("fs"); let t=f.readFileSync("wrangler.jsonc","utf8");
+              const [nome,id]=process.argv.slice(1);
+              t=t.replace(/"name":\s*"insa-command"/, `"name": "${nome}"`).replace(/"database_name":\s*"insa-command"/, `"database_name": "${nome}"`)
+               .replace("COLE_AQUI_O_ID_DO_D1", id).replace(/"compatibility_flags":[^\n]*\n/, m => m + `  "vars": { "EDICAO": "cliente" },\n`);
+              f.writeFileSync("wrangler.cliente.jsonc", t);' "$nome" "$id"
+            npx wrangler d1 migrations apply "$nome" --remote --config wrangler.cliente.jsonc
+            npx wrangler deploy --config wrangler.cliente.jsonc 2>&1 | tee deploy.log
+            url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
+            codigo=$(node scripts/convite.ts "$slug"); echo "::add-mask::$codigo"
+            node -e 'const o={SETUP_TOKEN:process.argv[1]};for(const k of ["GEMINI_API_KEY","BRAPI_TOKEN"]) if(process.env[k]) o[k]=process.env[k].trim(); require("fs").writeFileSync("segredos.json",JSON.stringify(o))' "$codigo"
+            npx wrangler secret bulk segredos.json --config wrangler.cliente.jsonc
+            rm -f segredos.json wrangler.cliente.jsonc
+            echo "### Nuvem $slug: $url (o convite aparece no app do dono, em Ajustes → Clientes)" >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done

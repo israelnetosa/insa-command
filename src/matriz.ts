@@ -55,6 +55,18 @@ export const MATRIZ_PADRAO: Matriz = {
   risco_tese: 'Exposição pequena e de longo prazo ao bitcoin como ativo escasso e descorrelacionado, via ETF regulado (BITC11), com aportes fixos (preço médio no tempo) dentro do teto de 5% do patrimônio. Quebra a tese: problema de custódia/estrutura do ETF, proibição regulatória relevante ou o bitcoin perder a posição dominante entre os criptoativos. Decisão de 21/12/2026: manter a posição atual sem novos aportes; reavaliar em 90 dias ou se cair abaixo de −80%.',
 };
 
+/**
+ * Método INSA para um cliente novo: a mesma estrutura de 5 blocos, as mesmas travas, sem ativos, sem teses e sem
+ * decisões do dono. Os ativos entram no onboarding (cada um no seu bloco) e o Manuel conduz a partir daí.
+ */
+export const MATRIZ_LIMPA: Matriz = {
+  ...MATRIZ_PADRAO,
+  blocos: MATRIZ_PADRAO.blocos.map(b => ({ ...b, tickers: [] })),
+  fii_tijolo: [], fii_papel: [], congelados: [],
+  marcos: [100, 500, 1000, 5000], meta_mensal: 5000,
+  capital_risco: [], risco_aporte_pct: 0, risco_revisado_em: '', risco_tese: '',
+};
+
 /** Magic Number só vale para FIIs e pagadores maduros (bancos, energia). Nunca para crescimento. */
 export const BLOCOS_DIVIDENDO: BlocoId[] = ['fiis', 'bancos', 'energia'];
 
