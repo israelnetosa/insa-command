@@ -2,6 +2,14 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.31 · Juros reais e prazo de cada marco
+
+- **Selic e Boletim Focus do Banco Central** (SGS 432 e Expectativas de Mercado), renovados a cada 12 h pelo cron e guardados em `settings.juros`. Rota `GET/POST /api/juros`.
+- A renda fixa rende pelo **CDI real** (≈ Selic − 0,10, menos 15% de IR), não por um número fixo no código.
+- Nova seção **Cenário de juros** no Plano: Selic de hoje e a mediana do Focus para o fim de cada ano.
+- **Projeção com o DY real da carteira** (antes era fixo em 6–8%) e novo cenário **aporte em dobro**, que mostra o efeito da principal alavanca.
+- **Prazo de cada marco**: o Cockpit, a leitura do dia e o Manuel dizem em quantos meses chega o próximo marco no ritmo atual e com o aporte em dobro.
+
 ## 2.30 · Mais FIIs, mais renda para reinvestir
 
 - **Matriz revisada (21/12/2026):** FIIs com alvo de **30%** (teto 35%) e Crescimento/ETFs com **10%** (teto 15%). Caixa/RF, Bancos e Energia seguem em 20%.
