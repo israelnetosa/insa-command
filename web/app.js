@@ -1,8 +1,8 @@
 // INSA Command · interface (PWA). Sem frameworks, sem rastreadores.
 import { ophanim, ligarOphanim } from './ophanim.js';
 import { paraFala, VOZES_MASCULINAS } from '../src/fala.ts';
-import { ouvir, podeOuvir, interpretar, lerProposta, tirarChamada, garantirMicrofone, abrirAjustesApp } from './voz.js';
-import { abrirRosto, rostoAberto, avatarConsole } from './rosto.js';
+import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp } from './voz.js';
+import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
 import { agentesQG, avatarQG } from './qg.js';
 import { montarEscritorio } from './escritorio.js';
@@ -191,14 +191,6 @@ function tick() {
 }
 setInterval(tick, 1000);
 
-function ring(pctVal, color, label, sub) {
-  const r = 40, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, pctVal));
-  return `<div class="card gauge"><svg viewBox="0 0 96 96" role="img" aria-label="${esc(label)}: ${nf(pctVal, 1)}%">
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="rgba(72,229,255,.12)" stroke-width="9"/>
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="${color}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c * v / 100} ${c}" transform="rotate(-90 48 48)"/></svg>
-    <div><b>${label}</b><span>${sub}</span></div></div>`;
-}
-
 // ───────── cockpit ─────────
 /* Matriz 5x20: peso de cada bloco contra alvo (20%) e teto (25%) */
 function cardMatriz(s) {
@@ -295,7 +287,7 @@ function heroCockpit(s) {
 }
 
 function cockpit() {
-  const s = S, t = s.totais, m = s.missao;
+  const s = S;
   if (s.vazio) {
     frame('cockpit', `<div class="eyebrow">INSA / Centro de comando</div><h1>Posições ainda não registradas.</h1>
       <div class="card empty" id="vazio"><p>Procurando o arquivo de migração do INSA Wallet na pasta Downloads…</p></div>`);
@@ -434,7 +426,7 @@ function posicoes() {
     <div class="pc-val"><b class="num">${brl(p.valor)}</b>${p.var_dia == null ? '' : `<span class="pill sm ${sign(p.var_dia)}">${p.var_dia > 0 ? '+' : ''}${nf(p.var_dia, 2)}%</span>`}</div>
     <div class="pc-sub"><span>${nf(p.qtd, 0)} cotas · ${brl(p.renda_mes_estimada)}/mês</span><span class="pc-preco" title="preço médio → preço de mercado">PM ${brl(p.preco_medio)}${p.pm_estimado ? '*' : ''} <i>→</i> <b class="${sign(p.preco - p.preco_medio)}">${brl(p.preco)}</b></span></div>
     <div class="pc-res num ${sign(p.resultado)}">${p.resultado > 0 ? '+' : ''}${brl(p.resultado)}<small>${p.resultado_pct > 0 ? '+' : ''}${nf(p.resultado_pct, 1)}%</small></div>
-    <div class="pc-selos">${selo(p)}<span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span><span class="pc-peso">${pct(p.peso)} da carteira</span></div>
+    <div class="pc-selos">${selo(p)}<span class="tag ${p.zona}">${p.zona.replace('_', ' ')}</span><span class="pc-peso" title="peso no patrimônio total (renda variável + caixa + renda fixa)">${pct(p.peso_patrimonio ?? p.peso)} do patrimônio</span></div>
     ${p.magic ? `<div class="pc-magic">${sensorMagic(p.magic, true)}</div>` : ''}
     ${porque(p)}</article>`;
   if (!ps.length) return frame('posicoes', `<div class="eyebrow">Batalhões</div><h1>Pelotões em campo</h1>
@@ -1005,7 +997,7 @@ function corpoResposta(texto) {
   const t = String(texto || '');
   const longo = t.length > 650 || (t.match(/^##\s/gm) || []).length >= 2;
   if (!longo) return md(t);
-  const resumo = paraOuvir(t).replace(/\s*O (detalhe completo|resto) está no console\.?\s*$/, '').trim();
+  const resumo = paraOuvir(t).replace(/\s*O (detalhe completo|resto) está na conversa, em escrever\.?\s*$/, '').trim();
   if (!resumo || resumo.length > t.length * 0.8) return md(t);
   return `<div class="resumo-resposta">${md(resumo)}</div>
     <details class="detalhe-resposta"><summary>Ver detalhe completo</summary>${md(t)}</details>`;
@@ -1025,21 +1017,6 @@ function bolha(m) {
     <div class="rodape faint">${meta.local ? '<span class="tag ataque">motor local</span> ' : ''}${esc(meta.local ? '' : meta.provedor || '')}${meta.local ? '' : meta.modelo ? ' · ' + esc(meta.modelo) : ''}${tok ? ' · ' + tok : ''}
       <button class="linkbtn ouvir" data-falar="${(FALAS.set(++FALA_SEQ, m.texto), FALA_SEQ)}" title="Ouvir">🔊 ouvir</button></div>
   </div></div>`;
-}
-const HOLO = `<svg class="holo" id="holo" viewBox="0 0 200 200" aria-hidden="true">
-  <g class="g1"><circle cx="100" cy="100" r="92" fill="none" stroke="rgba(72,229,255,.55)" stroke-width="1.2" stroke-dasharray="3 7"/>
-    <path d="M100 4 l4 8 h-8z M100 196 l4 -8 h-8z M4 100 l8 4 v-8z M196 100 l-8 4 v-8z" fill="#ffb347"/></g>
-  <g class="g2"><circle cx="100" cy="100" r="76" fill="none" stroke="rgba(72,229,255,.8)" stroke-width="2" stroke-dasharray="40 14 6 14"/>
-    <circle cx="100" cy="100" r="66" fill="none" stroke="rgba(255,179,71,.6)" stroke-width="1" stroke-dasharray="1 9"/></g>
-  <circle cx="100" cy="100" r="56" fill="rgba(4,18,28,.9)" stroke="rgba(72,229,255,.5)"/>
-  <g class="olho"><path d="M62 92c11-16 24-24 38-24s27 8 38 24c-11 16-24 24-38 24s-27-8-38-24z" fill="none" stroke="#48e5ff" stroke-width="2.4"/>
-    <circle cx="100" cy="92" r="11" fill="#ffb347"/><circle cx="100" cy="92" r="4.5" fill="#02070c"/></g>
-  <g class="onda" fill="#48e5ff">${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<rect x="${73 + i * 6}" y="118" width="3" height="16" rx="1"/>`).join('')}</g>
-</svg>`;
-function holoEstado(e) {
-  const h = document.getElementById('holo'); if (!h) return;
-  h.classList.remove('pensando', 'falando'); if (e) h.classList.add(e);
-  const t = document.getElementById('estado'); if (t) t.textContent = { pensando: 'Analisando', falando: 'Transmitindo' }[e] || 'Em prontidão';
 }
 const AUDIO_CACHE = new Map();   // mesma fala tocada de novo não gasta outra chamada
 // Cada chamada tem uma "geração"; se outra falar()/pararFala() acontecer antes do áudio
@@ -1063,7 +1040,6 @@ function falar(texto, botao, { tela = false } = {}) {
   const partes = partesDeFala(ouvir).map(p => ({ legivel: p, limpo: paraFala(p) })).filter(p => p.limpo);
   const LEG = (p) => ({ legivel: p.legivel, mede: (c) => paraFala(c).length });
   if (cfg.voz_motor === 'gemini' && CONV?.chaves?.gemini) {
-    holoEstado('pensando');
     const pedir = (p) => {
       const chave = (cfg.voz_nome || '') + '|' + p.limpo;
       const pronto = AUDIO_CACHE.get(chave) ?? fetch('/api/manuel/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: p.limpo, voz: cfg.voz_nome }) })
@@ -1074,13 +1050,13 @@ function falar(texto, botao, { tela = false } = {}) {
       return pronto;
     };
     const tocar = (k) => {
-      if (minhaGeracao !== FALA_GERACAO || k >= partes.length) { if (k >= partes.length) { holoEstado(null); rostoAberto()?.calar(); marcarFalando(false); } return; }
+      if (minhaGeracao !== FALA_GERACAO || k >= partes.length) { if (k >= partes.length) { rostoAberto()?.calar(); marcarFalando(false); } return; }
       const p = partes[k];
       if (k + 1 < partes.length) pedir(partes[k + 1]);   // já busca a próxima enquanto esta toca
       pedir(p).then(u => {
         restaurarBotao();
         if (minhaGeracao !== FALA_GERACAO) return;
-        AUDIO = new Audio(u); AUDIO.onplay = () => holoEstado('falando');
+        AUDIO = new Audio(u);
         AUDIO.onended = () => tocar(k + 1);
         rostoAberto()?.falar(p.limpo, { audio: AUDIO, ...LEG(p) });
         const audio = AUDIO;
@@ -1124,9 +1100,9 @@ function paraOuvir(texto) {
     const sec = t.split(/^##\s*/m).filter(Boolean).map(b => { const [h, ...c] = b.split('\n'); return { h: h.replace(/^\d+\.\s*/, '').trim(), c: c.join('\n').trim() }; });
     const ver = (t.match(/Veredito do Board[^\n]*/i) || [''])[0].replace(/\*\*/g, '');
     const fala = sec.slice(0, 4).map(x => `${x.h}: ${frases(x.c, 1)}`).join(' ');
-    return (fala + (ver && !fala.includes(ver) ? ' ' + ver.replace(/[.\s]*$/, '.') : '')).slice(0, 900) + ' O detalhe completo está no console.';
+    return (fala + (ver && !fala.includes(ver) ? ' ' + ver.replace(/[.\s]*$/, '.') : '')).slice(0, 900) + ' O detalhe completo está na conversa, em escrever.';
   }
-  return t.length > 650 ? frases(t, 4) + ' O resto está no console.' : t;
+  return t.length > 650 ? frases(t, 4) + ' O resto está na conversa, em escrever.' : t;
 }
 /** Voz do aparelho em sequência: nativa (Android) parte a parte; navegador encadeia sozinho. */
 function marcarFalando(sim) { VOZ.falando = sim; document.body.classList.toggle('falando', !!sim); }
@@ -1161,15 +1137,14 @@ async function falarNativo(T, texto, { ultimaParte = true } = {}) {
   try {
     ouvinte = await T.addListener?.('onRangeStart', (i) => { marcou = true; rostoAberto()?.posicao(i.start || 0); });
     const voz = await vozNativa(T);
-    if (minha !== FALA_GERACAO) return;
-    holoEstado('falando'); FALANDO_NATIVO = true;
+    if (minha !== FALA_GERACAO) return; FALANDO_NATIVO = true;
     void marcou;   // sem marcas de palavra, a boca segue o tempo estimado do trecho (já iniciado por quem chamou)
     await T.speak({ text: texto, lang: 'pt-BR', rate: 1, pitch: 0.92, volume: 1, ...(voz >= 0 ? { voice: voz } : {}) });
   } catch (e) { toast('Voz do aparelho falhou: ' + (e?.message || e)); }
   finally {
     try { ouvinte?.remove?.(); } catch {}
     FALANDO_NATIVO = false;
-    if (minha === FALA_GERACAO && ultimaParte) { holoEstado(null); rostoAberto()?.calar(); }
+    if (minha === FALA_GERACAO && ultimaParte) { rostoAberto()?.calar(); }
   }
 }
 function falarAparelho(texto) {
@@ -1191,12 +1166,11 @@ function falarAparelho(texto) {
     const ini = base; base += b.length;
     u.onboundary = (e) => rostoAberto()?.posicao(ini + (e.charIndex || 0));
     u.voice = voz; u.lang = 'pt-BR'; u.rate = 1; u.pitch = voz && /antonio|daniel|ptd|male|masculin/i.test(voz.name) ? 1 : 0.85;
-    if (k === 0) u.onstart = () => holoEstado('falando');
-    if (k === blocos.length - 1) u.onend = u.onerror = () => { holoEstado(null); rostoAberto()?.calar(); marcarFalando(false); };
+    if (k === blocos.length - 1) u.onend = u.onerror = () => { rostoAberto()?.calar(); marcarFalando(false); };
     speechSynthesis.speak(u);
   });
 }
-function pararFala() { marcarFalando(false); FALA_GERACAO++; try { speechSynthesis.cancel(); } catch {} try { TTS_NATIVO()?.stop(); } catch {} if (AUDIO) { AUDIO.pause(); AUDIO = null; } holoEstado(null); rostoAberto()?.calar(); }
+function pararFala() { marcarFalando(false); FALA_GERACAO++; try { speechSynthesis.cancel(); } catch {} try { TTS_NATIVO()?.stop(); } catch {} if (AUDIO) { AUDIO.pause(); AUDIO = null; } rostoAberto()?.calar(); }
 
 // ───────── voz: ouvir o Comandante, o rosto em tela cheia e o cumprimento diário ─────────
 const VOZ = { aguardando: null, prop: null, ouvindo: null };
@@ -1205,14 +1179,12 @@ function estadoHumor() {
   return { variacao_pct: base ? (t.resultado_dia || 0) / base * 100 : 0, alertas: (S?.alertas || []).length };
 }
 function abrirRostoManuel() {
-  const av = avatarConsole(); if (av?.ativo) { ESCUTA?.pausar(); av.humor(estadoHumor()); return av; }
   ESCUTA?.pausar();
   const t = S?.totais || {}, agora = new Date().toLocaleTimeString('pt-BR');
   const telemetria = [`T ${agora} :: SYS.MANUEL ONLINE`, `PATRIMONIO ${brl(t.patrimonio)}`, `CAIXA ${brl(t.caixa)} :: RENDA/MES ${brl(t.renda_mes_estimada)}`, `RESULTADO.DIA ${brl(t.resultado_dia)}`,
     ...(S?.posicoes || []).map(p => `${p.ticker} ${nf(p.preco)} ${p.var_dia >= 0 ? '+' : ''}${nf(p.var_dia ?? 0)}% :: ${String(p.zona || '').toUpperCase()} :: Q${p.qtd}`)];
   return abrirRosto({ estado: estadoHumor(), telemetria, aoTeclado: () => abrirConversa(), aoFechar: () => { pararFala(); VOZ.ouvindo?.parar(); VOZ.ouvindo = null; clearTimeout(VOZ.ocioso); setTimeout(retomarEscuta, 600); }, aoMicrofone: podeOuvir() ? (b) => ligarMic(b) : null, aoToque: tocarAvatar });
 }
-const ehLongo = (t) => String(t || '').length > 420;
 async function processarFala(falado) {
   const r = rostoAberto() ?? abrirRostoManuel();
   if (!falado) { r.ouvindo(false); r.legenda('Não ouvi nada. Segure o botão e fale.'); return; }
@@ -1233,14 +1205,14 @@ async function processarFala(falado) {
     } catch (e) { falar('Não consegui concluir: ' + e.message, null, { tela: true }); }
     return;
   }
-  VOZ.aguardando = null; r.pensar(); holoEstado('pensando');
+  VOZ.aguardando = null; r.pensar();
   try {
     const res = await api('/api/manuel/mensagem', { method: 'POST', body: { texto: a.texto } });
     const pend = (res.propostas || []).find(p => p.status === 'pendente');
     if (pend) { VOZ.prop = pend; falar(lerProposta(pend, brl), null, { tela: true }); if (ESCUTA) ouvirDepoisDeFalar(); }
     else { falar(res.texto, null, { tela: true }); }   // relatório longo vira fala objetiva; o texto completo fica no console
     atualizarConsole();
-  } catch (e) { holoEstado(null); falar('Falha: ' + e.message, null, { tela: true }); }
+  } catch (e) { falar('Falha: ' + e.message, null, { tela: true }); }
 }
 /** Conversa por voz sem tocar: quando o Manuel termina a pergunta, abre o microfone de novo uma vez. */
 function ouvirDepoisDeFalar() {
@@ -1402,7 +1374,7 @@ function puxaManuel(rotaAtual) {
 }
 // Conversa por texto dentro do terminal do Manuel (aba de cima): o histórico, os atalhos, o ＋ Operação e a caixa de mensagem
 async function abrirConversa() {
-  const r = rostoAberto() && !avatarConsole()?.ativo ? rostoAberto() : abrirRostoManuel();
+  const r = rostoAberto() ?? abrirRostoManuel();
   const el = r.el; if (!el) return;
   let folha = el.querySelector('.rosto-conversa');
   if (folha) { folha.classList.toggle('aberta'); if (!folha.classList.contains('aberta')) return; }
@@ -1420,7 +1392,7 @@ function perguntarAoManuel(texto) {
   abrirConversa();
 }
 async function abrirTerminal() {
-  if (rostoAberto() && !avatarConsole()?.ativo) return;
+  if (rostoAberto()) return;
   const r = abrirRostoManuel();
   navigator.vibrate?.(12);
   if (mostrarAvisos(r)) return;
@@ -1441,7 +1413,7 @@ function tocarAvatar(tipo) {
   if (FALA_ATIVA()) { pararFala(); r.legenda('Pode falar.'); return; }   // tocar enquanto ele fala = calar
   if (AVISOS.length) { mostrarAvisos(r); return; }
   if (podeOuvir()) { atenderChamada(); return; }
-  r.legenda('Escreva abaixo ou toque duas vezes para a leitura do dia.');
+  r.legenda('Toque em escrever, segure para falar, ou toque duas vezes para a leitura do dia.');
 }
 const FALA_ATIVA = () => !!VOZ.falando || !!AUDIO || (FALANDO_NATIVO || (('speechSynthesis' in window) && speechSynthesis.speaking));
 
@@ -1481,9 +1453,9 @@ function vigiar(live = null) {
   const assinatura = AVISOS.map(a => a.id).sort().join('|');
   let jaAvisou = false; try { jaAvisou = sessionStorage.getItem('insa.avisos.toast') === assinatura; sessionStorage.setItem('insa.avisos.toast', assinatura); } catch {}
   if (AVISOS.length > antes && !jaAvisou) {
-    const av = avatarConsole();
-    if (av?.ativo) { av.humor({ ...estadoHumor(), alertas: AVISOS.length }); av.gesto('duvida'); }
-    toast(`M.A.N.U.E.L.: ${AVISOS.length === 1 ? 'um aviso' : AVISOS.length + ' avisos'}. ${av?.ativo ? 'Toque no rosto dele.' : 'Toque no ponto do topo.'}`, 5000);
+    const r = rostoAberto();
+    if (r) { r.humor({ ...estadoHumor(), alertas: AVISOS.length }); r.gesto('duvida'); }
+    toast(`M.A.N.U.E.L.: ${AVISOS.length === 1 ? 'um aviso' : AVISOS.length + ' avisos'}. ${r ? 'Toque no rosto dele.' : 'Toque no ponto do topo.'}`, 5000);
   }
 }
 function mostrarAvisos(r) {
@@ -1608,19 +1580,11 @@ async function montarConsole(host) {
     if (celular() || caixa) { th.style.maxHeight = ''; th.style.minHeight = ''; return; }
     th.style.maxHeight = Math.max(320, Math.round(innerHeight * .6)) + 'px'; th.style.minHeight = '180px'; };
   // avatar vivo no topo do console
-  const hostAv = document.getElementById('avatar-host');
-  const av = hostAv ? abrirRosto({ host: hostAv, estado: estadoHumor(), aoToque: tocarAvatar }) : caixa ? rostoAberto() : null;
-  if (hostAv) av?.enquadrar('busto');
-  if (hostAv) hostAv.style.setProperty('--topo', (document.getElementById('hudtop')?.offsetHeight || 0) + 'px');
-  const compactar = (sim) => { if (!av || !hostAv || hostAv.classList.contains('compacto') === sim) return; hostAv.classList.toggle('compacto', sim); av.enquadrar(sim ? 'rosto' : 'busto'); setTimeout(ajustar, 380); };
-  th.addEventListener('scroll', () => compactar(document.activeElement === ta || th.scrollHeight - th.scrollTop - th.clientHeight > 60));
-  const rolagem = () => { if (!document.body.contains(th)) return removeEventListener('scroll', rolagem); if (celular()) compactar(scrollY > 120 || document.activeElement === ta); };
-  addEventListener('scroll', rolagem, { passive: true });
+  const av = caixa ? rostoAberto() : null;   // a conversa vive no terminal: o rosto de cima reage
   // caixa de texto cresce com o texto (até ~5 linhas)
   const crescer = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; };
   ta.addEventListener('input', crescer);
-  ta.addEventListener('focus', () => { compactar(true); av?.olharPara(ta, 2500); });
-  ta.addEventListener('blur', () => setTimeout(() => compactar(celular() ? scrollY > 120 : th.scrollHeight - th.scrollTop - th.clientHeight > 60), 150));
+  ta.addEventListener('focus', () => av?.olharPara(ta, 2500));
   ta.addEventListener('input', () => av?.olharPara(ta, 1800));
   ajustar(); addEventListener('resize', ajustar);
   if (caixa) aoFim(); else if (celular()) th.scrollTop = 0; else th.scrollTop = th.scrollHeight;
@@ -1629,7 +1593,7 @@ async function montarConsole(host) {
     const b = f.querySelector('.enviar'); b.disabled = true; ta.value = ''; ta.style.height = '';
     th.querySelector('.empty')?.remove();
     th.insertAdjacentHTML('beforeend', bolha({ papel: 'usuario', texto }) + `<div class="msg ele pensando" id="pens"><div class="avatar">${EMBLEM}</div><div class="balao"><span class="dots"><i></i><i></i><i></i></span> analisando a carteira…</div></div>`);
-    aoFim(); holoEstado('pensando'); av?.pensar(true);
+    aoFim(); av?.pensar(true);
     try {
       const r = await api('/api/manuel/mensagem', { method: 'POST', body: { texto } });
       av?.pensar(false);
@@ -1640,11 +1604,11 @@ async function montarConsole(host) {
       CONV.uso.chamadas++;
       document.getElementById('pens')?.remove();
       th.insertAdjacentHTML('beforeend', bolha({ papel: 'manuel', texto: r.texto, meta: r.meta }));
-      aoFim(); holoEstado(null);
+      aoFim();
       { const frase = String(r.texto || '').replace(/[#*_>`]/g, '').split(/(?<=[.!?])\s/)[0]; if (frase) QG_ESC?.falar?.('manuel', frase.length > 70 ? frase.slice(0, 68) + '…' : frase, 5200); }
       if (CONV.config.fala_auto) falar(r.texto); else av?.olharPara(th.lastElementChild, 1800);
     } catch (e) {
-      document.getElementById('pens')?.remove(); holoEstado(null); av?.pensar(false); av?.gesto('nao');
+      document.getElementById('pens')?.remove(); av?.pensar(false); av?.gesto('nao');
       th.insertAdjacentHTML('beforeend', `<div class="alert atencao"><div>${md(e.message)}</div></div>`);
       aoFim();
       ta.value = texto;
@@ -1682,7 +1646,7 @@ async function montarConsole(host) {
       const p = CONV.propostas.find(x => String(x.id) === id); if (p) p.status = r.status;
       t.closest('.proposta').outerHTML = cartaoProposta(p);
       toast(r.status === 'confirmada' ? 'Lançamento gravado no razão.' : 'Proposta recusada.');
-      avatarConsole()?.gesto(r.status === 'confirmada' ? 'sim' : 'nao');
+      rostoAberto()?.gesto(r.status === 'confirmada' ? 'sim' : 'nao');
       if (r.status === 'confirmada') load().catch(() => {});
     } catch (err) { toast(err.message, 6000); t.disabled = false; }
   });

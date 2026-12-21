@@ -1,4 +1,4 @@
-import { MATRIZ_PADRAO, matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz } from './matriz.ts';
+import { matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz } from './matriz.ts';
 // INSA Command · motor da carteira
 // Funções puras: recebem o livro-razão e devolvem o estado derivado.
 // Nada aqui faz I/O, por isso é testável e roda igual no servidor e nos testes.
@@ -39,7 +39,6 @@ export interface Missao { meta_mensal: number; dy_missao: number; marcos: number
 export class LedgerError extends Error {}
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const MESES = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
 interface Lot { qtd: number; pm: number; pmEstimado: boolean; realizado: number; proventos: number; }
@@ -259,7 +258,7 @@ export function buildState(input: {
 
   const alertas: { nivel: 'critico' | 'atencao' | 'info'; texto: string }[] = [];
   for (const l of linhas) {
-    if (l.var_dia != null && Math.abs(l.var_dia) >= 3) alertas.push({ nivel: 'critico', texto: `${l.ticker} variou ${l.var_dia.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% contra o fechamento anterior.` });
+    if (l.var_dia != null && Math.abs(l.var_dia) >= 3) alertas.push({ nivel: Math.abs(l.var_dia) >= 6 ? 'critico' : 'atencao', texto: `${l.ticker} variou ${l.var_dia.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% contra o fechamento anterior.` });
   }
   const semCot = linhas.filter(l => !l.cotacao_ok).map(l => l.ticker);
   if (semCot.length) alertas.push({ nivel: 'atencao', texto: semCot.length === linhas.length

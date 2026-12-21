@@ -44,9 +44,7 @@ jobs:
       - if: steps.v.outputs.publicar == 'sim'
         run: npm ci
       - if: steps.v.outputs.publicar == 'sim'
-        run: npm test
-      - if: steps.v.outputs.publicar == 'sim'
-        run: npm run typecheck
+        run: npm run check
       - if: steps.v.outputs.publicar == 'sim'
         run: npm run build:desktop
       - name: Compilar o instalador

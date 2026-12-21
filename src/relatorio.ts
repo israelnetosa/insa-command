@@ -49,7 +49,6 @@ export function relatorioNucleo(s: any, ordem: any, aporte: number, opts: { rend
 
 
   const radar: any[] = s.radar ?? [];
-  const ref = Number(tot.renda_referencia ?? tot.renda_mes_estimada) || 0;
   const prox = radar.find(r => !r.atingido);
   // radar enxuto: os dois próximos marcos e o patrimônio alvo
   const futuros = radar.filter(r => !r.atingido).slice(0, 2);
