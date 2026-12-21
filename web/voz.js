@@ -224,3 +224,75 @@ export function lerProposta(p, brl) {
   }[l.tipo] ?? `lançamento de ${l.tipo}`;
   return `Proposta pronta: ${desc}${l.data ? ', com data de ' + l.data.split('-').reverse().slice(0, 2).join('/') : ''}. Diga "confirmo" para gravar ou "cancela".`;
 }
+
+// ───────── voz do Manuel: masterização de estúdio ─────────
+// A voz natural chega crua (24 kHz, mono). Aqui ela passa por uma cadeia de estúdio:
+// corte de graves sujos, peito (corpo de barítono), menos "caixa", presença na dicção, ar,
+// compressão suave, uma sala de comando discreta e um limitador. Só liga quando o contexto
+// de áudio já está liberado pelo toque do Comandante; senão o áudio toca puro (nunca fica mudo).
+let CTX = null, ENTRADA = null;
+function impulsoSala(ctx, seg = 0.9) {
+  const n = Math.floor(ctx.sampleRate * seg), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c); let ant = 0;
+    for (let i = 0; i < n; i++) { const r = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.4); ant = ant * 0.55 + r * 0.45; d[i] = ant; }   // decaimento + filtro: cauda escura, sem chiado
+  }
+  return buf;
+}
+function montarCadeia(ctx) {
+  const f = (type, freq, gain = 0, Q = 0.7) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = freq; b.gain.value = gain; b.Q.value = Q; return b; };
+  const hp = f('highpass', 75), peito = f('lowshelf', 170, 3), caixa = f('peaking', 380, -2, 1.1), presenca = f('peaking', 3200, 2.5, 0.9), ar = f('highshelf', 9000, 1.5);
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -22; comp.knee.value = 12; comp.ratio.value = 3; comp.attack.value = 0.006; comp.release.value = 0.2;
+  const seco = ctx.createGain(); seco.gain.value = 1;
+  const pre = ctx.createDelay(0.1); pre.delayTime.value = 0.014;
+  const sala = ctx.createConvolver(); sala.buffer = impulsoSala(ctx);
+  const molhado = ctx.createGain(); molhado.gain.value = 0.085;
+  const ganho = ctx.createGain(); ganho.gain.value = 1.15;
+  const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -1.5; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.08;
+  hp.connect(peito); peito.connect(caixa); caixa.connect(presenca); presenca.connect(ar); ar.connect(comp);
+  comp.connect(seco); comp.connect(pre); pre.connect(sala); sala.connect(molhado);
+  seco.connect(ganho); molhado.connect(ganho); ganho.connect(lim); lim.connect(ctx.destination);
+  return hp;
+}
+function contextoVoz() {
+  if (!CTX) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    CTX = new AC(); ENTRADA = montarCadeia(CTX);
+    const liberar = () => { if (CTX.state !== 'running') CTX.resume().catch(() => {}); };
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev => addEventListener(ev, liberar, { passive: true }));
+  }
+  if (CTX.state !== 'running') CTX.resume().catch(() => {});
+  return CTX;
+}
+/** Passa o <audio> pela cadeia de estúdio. Deixa em audio._insaAnalis o analisador para a boca do rosto. */
+export function masterizar(audio) {
+  try {
+    const ctx = contextoVoz(); if (!ctx || ctx.state !== 'running' || audio._insaFonte) return !!audio._insaFonte;
+    const src = ctx.createMediaElementSource(audio);
+    const an = ctx.createAnalyser(); an.fftSize = 512;
+    src.connect(an); src.connect(ENTRADA);
+    audio._insaFonte = src; audio._insaAnalis = an;
+    return true;
+  } catch { return false; }
+}
+// prepara o contexto já no primeiro toque, para a primeira fala sair masterizada
+if (typeof window !== 'undefined') ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => contextoVoz(), { once: true, passive: true }));
+
+// ───────── cache persistente das falas ─────────
+// A mesma fala (cumprimento, briefing repetido) volta na hora, sem esperar nem gastar a voz de novo.
+const CACHE_VOZ = 'insa-voz-v1', MAX_FALAS = 120;
+async function chaveVoz(t) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return '/__voz/' + [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+export async function vozGuardada(t) {
+  try { if (!self.caches) return null; const r = await (await caches.open(CACHE_VOZ)).match(await chaveVoz(t)); return r ? await r.blob() : null; } catch { return null; }
+}
+export async function guardarVoz(t, blob) {
+  try {
+    if (!self.caches) return; const c = await caches.open(CACHE_VOZ);
+    await c.put(await chaveVoz(t), new Response(blob, { headers: { 'Content-Type': blob.type || 'audio/wav' } }));
+    const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - MAX_FALAS))) await c.delete(k);
+  } catch { /* sem espaço ou sem suporte: segue sem cache */ }
+}

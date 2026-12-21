@@ -444,7 +444,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const body: any = await req.json().catch(() => ({}));
     const cfg = await lerConfigIA(env);
     try {
-      const audio = await voz(String(body.texto ?? '').slice(0, 1500), env.GEMINI_API_KEY, String(body.voz || cfg.voz_nome), fetch);
+      const audio = await voz(String(body.texto ?? '').slice(0, 1500), env.GEMINI_API_KEY, String(body.voz || cfg.voz_nome), fetch,
+        ['alerta', 'conquista', 'ensino', 'padrao'].includes(body.tom) ? body.tom : undefined);
       return new Response(audio, { headers: { 'Content-Type': 'audio/wav' } });
     } catch (e) { return json({ erro: (e as Error).message }, 502); }
   }
