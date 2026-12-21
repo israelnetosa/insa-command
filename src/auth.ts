@@ -19,6 +19,8 @@ export interface Env {
   RP_ID?: string;          // ex.: insa.seudominio.com (padrão: host da requisição)
   ANTHROPIC_API_KEY?: string;
   GEMINI_API_KEY?: string;
+  /** 'cliente' numa nuvem de cliente (matriz limpa, onboarding, Manuel genérico); ausente na nuvem do dono. */
+  EDICAO?: string;
   /** Presente só no app de Windows: troca passkey + cookie por bloqueio local com PIN. */
   DESKTOP?: {
     session(): Promise<Record<string, unknown>>;
@@ -227,7 +229,10 @@ export async function handleAuth(req: Request, env: Env, path: string): Promise<
     if (await isConfigured(env)) return json({ erro: 'A nuvem já tem dono. Use um código de pareamento gerado num aparelho conectado.' }, 409);
     if (!env.SETUP_TOKEN) return json({ erro: 'SETUP_TOKEN não configurado no servidor.' }, 500);
     if (await tentativasRecentes(env, 'setup_token_invalido') >= 5) return json({ erro: 'Muitas tentativas. Aguarde 1 hora.' }, 429);
-    if (!timingSafeEqual(String(b.setupToken ?? ''), env.SETUP_TOKEN)) { await audit(env, 'setup_token_invalido'); return json({ erro: 'Código de configuração inválido.' }, 401); }
+    const norm = (x: string) => env.EDICAO === 'cliente' ? x.toUpperCase().replace(/[^A-Z0-9]/g, '') : x;   // convite: aceita minúsculas e traços
+    if (!timingSafeEqual(norm(String(b.setupToken ?? '')), norm(env.SETUP_TOKEN))) { await audit(env, 'setup_token_invalido'); return json({ erro: 'Código de convite inválido.' }, 401); }
+    const nome = String(b.nome ?? '').trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (nome) await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('perfil', ?)`).bind(JSON.stringify({ nome, desde: new Date().toISOString() })).run();
     const s = await criarSessao(req, env, DEVICE_DAYS, rotuloDe(b, req));
     await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('dono_configurado', ?)`).bind(JSON.stringify(new Date().toISOString())).run();
     await audit(env, 'dispositivo_configurado', { rotulo: rotuloDe(b, req) });

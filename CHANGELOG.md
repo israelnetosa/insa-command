@@ -2,6 +2,14 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.36.0 — Primeiro cliente: nuvem própria, convite e onboarding com o Manuel
+- Nuvem por cliente (workflow "Nuvens de clientes" + clientes.json): servidor e banco D1 só dele, edição "cliente", atualizada junto com cada versão.
+- Convite: código derivado do código do dono (sem segredo novo, nada em log); o dono vê endereço, convite e a mensagem pronta em Ajustes → Clientes.
+- Entrada do cliente: código de convite + "Como o Manuel deve chamá-lo?"; no iPhone, o app pede para ser instalado na tela de início antes (sessão própria do app instalado).
+- Primeiro acesso em 7 passos conduzidos pelo Manuel, com voz: boas-vindas pelo nome, termos (não é recomendação regulada, nunca envia ordens), ritmo (aporte mínimo, meta, caixa), carteira (bloco sugerido por ativo), aparelhos (iPhone, PC, código de 8 dígitos), mapa do comando, conclusão com a primeira leitura.
+- Edição cliente: Método INSA com matriz limpa (5 blocos, mesmas travas, sem os ativos, teses e decisões do dono) e o Manuel tratando o cliente pelo nome, com a matriz dele.
+- PC de cliente: instalação nova entra direto com "Tenho um convite / Conectar à minha nuvem", sem PIN nem banco local.
+
 ## 2.35.0 — Cérebro: o cofre Obsidian
 - O app do PC lê o cofre Obsidian (só arquivos .md, ignora .obsidian e pastas ocultas, até 4.000 notas) e envia um índice para a nuvem do dono.
 - A cada pergunta à IA, o Manuel busca as notas relevantes (tickers, termos, título com peso, diário recente) e cita a nota como [[título]]; a resposta mostra "Do cérebro".

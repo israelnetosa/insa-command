@@ -5,7 +5,8 @@ import { MESTRES } from './mestres.ts';
 import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
-import { ordemAporte, matrizDe } from './matriz.ts';
+import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, type BlocoId } from './matriz.ts';
+import { codigoConvite, slugValido, urlCliente } from './convite.ts';
 import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
@@ -86,14 +87,17 @@ async function atualizarJuros(env: Env, forcar = false): Promise<Juros | null> {
 
 async function state(env: Env) {
   const d = await loadAll(env);
+  const cliente = env.EDICAO === 'cliente';
+  // nuvem de cliente: sem matriz salva, começa pelo Método INSA limpo (nunca pelos ativos e teses do dono)
+  const matrizSalva = d.settings.matriz ?? (cliente ? MATRIZ_LIMPA : undefined);
   const st = buildState({
     movements: d.movements, assets: d.assets, quotes: d.quotes,
-    fases: d.settings.fases ?? [], missao: d.settings.missao ?? { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 },
+    fases: d.settings.fases ?? [], missao: d.settings.missao ?? (cliente ? { meta_mensal: 5000, dy_missao: 8, marcos: [100, 500, 1000, 5000], teto_concentracao: 25 } : { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 }),
     aporte_mensal: d.settings.aporte_mensal ?? 0, calendario_estimado: d.settings.calendario_estimado,
     // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
-    matriz: d.settings.juros?.selic ? { ...(d.settings.matriz ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : d.settings.matriz,
+    matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : matrizSalva,
   });
-  return { ...st, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: d.settings.fases ?? [], aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
+  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: d.settings.fases ?? [], aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
 
 async function audit(env: Env, acao: string, dados?: unknown) {
@@ -222,7 +226,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (path === '/api/session') {
     if (desk) return json(await desk.session());
-    return json({ autenticado: !!(await currentSession(req, env)), configurado: await isConfigured(env), nuvem: true });
+    return json({ autenticado: !!(await currentSession(req, env)), configurado: await isConfigured(env), nuvem: true, edicao: env.EDICAO === 'cliente' ? 'cliente' : 'dono' });
   }
   const auth = desk ? await desk.handle(req, path) : await handleAuth(req, env, path);
   if (auth) return auth;
@@ -396,11 +400,81 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const trechos = await buscarNotas(env.DB, texto + ' ' + hist.slice(-2).map((h: any) => h.papel === 'usuario' ? h.texto : '').join(' ')).catch(() => []);
       notasUsadas = trechos.map(t => ({ titulo: t.titulo, caminho: t.caminho }));
       r = await conversar({ texto: texto.replace(/^ia:\s*/i, ''), historico: hist, tk, cfg, chaves: { anthropic: env.ANTHROPIC_API_KEY, gemini: env.GEMINI_API_KEY },
-        estrategia: st.estrategia, regras: st.regras, lentes: st.lentes, cerebro: blocoCerebro(trechos) });
+        estrategia: st.estrategia, regras: st.regras, lentes: st.lentes, cerebro: blocoCerebro(trechos),
+        cliente: env.EDICAO === 'cliente' ? { nome: (st as any).perfil?.nome ?? null, matriz: (st as any).matriz?.regras ?? MATRIZ_LIMPA } : undefined });
     } catch (e) { return json({ erro: (e as Error).message }, 502); }
     if (economico && !r.propostas.length && r.texto)
       await tk.memo!.set(chave, JSON.stringify({ texto: r.texto, provedor: r.provedor, modelo: r.modelo, ferramentas: r.ferramentas, fontes: r.fontes }), 60).catch(() => null);
     return registrar(r);
+  }
+
+  // ───────── perfil e onboarding (primeiro acesso, conduzido pelo Manuel) ─────────
+  if (path === '/api/perfil' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    const atual = (await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'perfil'`).first<{ valor: string }>()) ;
+    const p = { ...(atual ? JSON.parse(atual.valor) : {}) };
+    if (typeof b.nome === 'string' && b.nome.trim()) p.nome = b.nome.trim().replace(/\s+/g, ' ').slice(0, 40);
+    if (b.termos === true) p.termos_em = new Date().toISOString();
+    if (b.etapa != null) p.etapa = Math.max(0, Math.min(20, Number(b.etapa) || 0));
+    await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('perfil', ?)`).bind(JSON.stringify(p)).run();
+    return json(p);
+  }
+  if (path === '/api/onboarding' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    const perfilRow = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'perfil'`).first<{ valor: string }>();
+    const perfil = perfilRow ? JSON.parse(perfilRow.valor) : {};
+    if (!perfil.termos_em) return json({ erro: 'Aceite os termos de uso antes de concluir.' }, 400);
+    const d = await loadAll(env);
+    const aporte = Math.max(0, Math.min(1e7, Number(b.aporte_minimo) || 0));
+    const meta = Math.max(100, Math.min(1e7, Number(b.meta_mensal) || 5000));
+    const caixa = Math.max(0, Math.min(1e9, Number(b.caixa) || 0));
+    const hoje = new Date().toISOString().slice(0, 10);
+    const posicoes = (Array.isArray(b.posicoes) ? b.posicoes : []).slice(0, 60).map((x: any) => ({
+      ticker: String(x.ticker ?? '').trim().toUpperCase(), qtd: Number(x.qtd), pm: Number(x.pm), bloco: String(x.bloco ?? ''),
+    })).filter((x: any) => /^[A-Z0-9]{4,7}$/.test(x.ticker) && x.qtd > 0 && x.pm >= 0);
+    // a carteira só entra numa nuvem vazia (evita duplicar ao repetir o onboarding)
+    const movs: Movement[] = d.movements.length ? [] : [
+      ...posicoes.map((x: any) => normalizeMov({ data: hoje, tipo: 'saldo_inicial', ticker: x.ticker, qtd: x.qtd, preco: x.pm, nota: 'Carteira inicial (primeiro acesso)' })),
+      ...(caixa > 0 ? [normalizeMov({ data: hoje, tipo: 'aporte', valor: caixa, nota: 'Caixa inicial (primeiro acesso)' })] : []),
+    ];
+    try { replay([...d.movements, ...movs]); } catch (e) { return json({ erro: (e as Error).message }, 400); }
+    // matriz do cliente: Método INSA limpo + os ativos dele, cada um no bloco escolhido (ou deduzido)
+    const base = d.settings.matriz ?? MATRIZ_LIMPA;
+    const ids = new Set(base.blocos.map((x: any) => x.id));
+    const blocos = base.blocos.map((bl: any) => ({ ...bl, tickers: [...bl.tickers] }));
+    for (const x of posicoes) {
+      const id = (ids.has(x.bloco) && x.bloco !== 'caixa' ? x.bloco : blocoDe(x.ticker, { ...MATRIZ_LIMPA, blocos }, {})) as BlocoId;
+      const bl = blocos.find((y: any) => y.id === id); if (bl && !bl.tickers.includes(x.ticker)) bl.tickers.push(x.ticker);
+    }
+    const fiis = blocos.find((y: any) => y.id === 'fiis')?.tickers ?? [];
+    const marcos = [100, 500, 1000, 5000, 20000].filter(v => v < meta).concat(meta);
+    const matriz = { ...base, blocos, meta_mensal: meta, marcos, fii_tijolo: base.fii_tijolo?.length ? base.fii_tijolo : fiis, fii_papel: base.fii_papel ?? [] };
+    const ops = [
+      ...movs.map(m => env.DB.prepare(`INSERT INTO movements (data, tipo, ticker, qtd, preco, valor, custos, subtipo, nota, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'onboarding')`)
+        .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, m.nota ?? null)),
+      ...posicoes.map((x: any) => env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(x.ticker, x.ticker)),
+      env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('matriz', ?)`).bind(JSON.stringify(matriz)),
+      env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('missao', ?)`).bind(JSON.stringify({ meta_mensal: meta, dy_missao: 8, marcos, teto_concentracao: 25 })),
+      env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('aporte_mensal', ?)`).bind(JSON.stringify(aporte)),
+      env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('perfil', ?)`).bind(JSON.stringify({ ...perfil, onboarding_em: new Date().toISOString(), etapa: 99 })),
+    ];
+    await env.DB.batch(ops);
+    if (posicoes.length) await refreshQuotes(env.DB, posicoes.map((x: any) => x.ticker), env.BRAPI_TOKEN).catch(() => null);
+    await audit(env, 'onboarding_concluido', { ativos: posicoes.length, caixa, aporte, meta });
+    return json({ ok: true, lancamentos: movs.length, ativos: posicoes.length });
+  }
+
+  // ───────── clientes (só na nuvem do dono): convite de uma nuvem de cliente ─────────
+  if (path === '/api/admin/convite' && req.method === 'POST') {
+    if (env.EDICAO === 'cliente' || !env.SETUP_TOKEN) return json({ erro: 'Disponível só na nuvem do dono.' }, 403);
+    const b: any = await req.json().catch(() => ({}));
+    const slug = String(b.slug ?? '').trim().toLowerCase();
+    if (!slugValido(slug)) return json({ erro: 'Identificador inválido: use letras minúsculas, números e hífen (ex.: cliente-01).' }, 400);
+    const sub = new URL(req.url).hostname.match(/^[^.]+\.([^.]+)\.workers\.dev$/)?.[1] ?? 'insa-army';
+    const url = urlCliente(slug, sub);
+    const vivo = await fetch(url + '/api/session').then(r => r.ok ? r.json() as Promise<any> : null).catch(() => null);
+    await audit(env, 'convite_cliente_consultado', { slug });
+    return json({ slug, url, codigo: await codigoConvite(env.SETUP_TOKEN, slug), no_ar: !!vivo?.nuvem, ja_ativado: !!vivo?.configurado });
   }
 
   // ───────── cérebro (Obsidian): o app do PC envia as notas e grava o diário ─────────

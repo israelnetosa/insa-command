@@ -1025,3 +1025,40 @@ input, select, textarea { border-radius: 10px; }
 .juros-linha b { font: 650 19px var(--sans); letter-spacing: -.01em; }
 .juros-linha em { font-style: normal; font-size: 11px; color: var(--tx3); }
 .juros-linha > div:first-child b { color: #ffcf8a; }
+
+/* ───────── primeiro acesso (cliente): o Manuel conduz ───────── */
+.ob-wrap { min-height: 100dvh; display: grid; place-items: start center; padding: max(24px, env(safe-area-inset-top)) 16px 40px; }
+.ob { width: 100%; max-width: 760px; display: grid; gap: 16px; animation: ob-entra .45s ease both; }
+@keyframes ob-entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.ob-topo { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; }
+.ob-topo h1 { margin: 2px 0 0; }
+.ob-manuel { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; font: 700 22px var(--sans);
+  color: #ffcf8a; background: radial-gradient(circle at 50% 40%, rgba(255,179,71,.22), rgba(5,16,26,.9) 70%); border: 1px solid rgba(255,179,71,.55); box-shadow: 0 0 22px rgba(255,179,71,.18); }
+.ob-pulso { position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(72,229,255,.35); animation: ob-pulso 2.6s ease-out infinite; }
+body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,.7); }
+@keyframes ob-pulso { from { transform: scale(.9); opacity: 1; } to { transform: scale(1.25); opacity: 0; } }
+.ob-barra { height: 3px; background: rgba(72,229,255,.12); border-radius: 3px; overflow: hidden; }
+.ob-barra i { display: block; height: 100%; background: linear-gradient(90deg, #48e5ff, #ffb347); transition: width .4s ease; }
+.ob-fala, .ob-txt { font-size: 17px; line-height: 1.6; color: var(--tx, #dbe9f1); margin: 0; }
+.ob-fala { font-style: italic; color: #cfe3ec; border-left: 2px solid rgba(255,179,71,.6); padding: 2px 0 2px 14px; }
+.ob-corpo { display: grid; gap: 12px; }
+.ob-lista { margin: 0; padding-left: 20px; display: grid; gap: 8px; line-height: 1.5; }
+.ob-aceite { display: flex; gap: 10px; align-items: center; font-weight: 600; cursor: pointer; }
+.ob-aceite input { width: 20px; height: 20px; }
+.ob-campos label { display: grid; gap: 6px; }
+.ob-cab, .ob-pos { display: grid; grid-template-columns: 1.1fr .8fr 1fr 1.4fr auto; gap: 8px; align-items: center; }
+.ob-cab { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; }
+.ob-pos input, .ob-pos select { min-width: 0; }
+.ob-erro { color: #ff8f8f; min-height: 1.2em; margin: 0; }
+.ob-nav { justify-content: flex-end; }
+.ob-codigo { font: 700 20px var(--mono, monospace); letter-spacing: .08em; color: #ffcf8a; }
+.ob-ap h3, .ob-tour h3 { margin: 0 0 6px; }
+.ob-voz { white-space: nowrap; }
+@media (max-width: 620px) {
+  .ob-cab { display: none; }
+  .ob-pos { grid-template-columns: 1fr 1fr; padding: 10px; border: 1px solid rgba(72,229,255,.15); border-radius: 10px; }
+  .ob-pos .ob-tk { grid-column: 1 / -1; }
+  .ob-pos .ob-bl { grid-column: 1 / 2; }
+  .ob-fala, .ob-txt { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .ob, .ob-pulso { animation: none; } }
