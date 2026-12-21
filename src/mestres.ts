@@ -39,7 +39,7 @@ export const MESTRES: Mestre[] = [
     no_app: 'Margem de segurança no preço, revisão de tese, macro na análise.' },
   { nome: 'Max Gunther (Axiomas de Zurique)', escola: 'risco assimétrico',
     ensina: 'Cortar a perda pequena; realizar parte do lucro sem esperar o topo; desconfiar de previsões e padrões.',
-    no_app: 'Capital de Risco: teto de 5%, revisão a −20%, corte a −50%, realização de 1/3 a +50%.' },
+    no_app: 'Capital de Risco: teto de 5%, sem aportes novos (decisão de 21/12/2026), revisão a −20%, corte a −80%, realização de 1/3 a +50%.' },
 ];
 
 export const textoMestres = () => MESTRES.map(m => `${m.nome} (${m.escola}): ${m.ensina} → ${m.no_app}`).join('\n');

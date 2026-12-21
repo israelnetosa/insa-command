@@ -45,8 +45,10 @@ export const MATRIZ_PADRAO: Matriz = {
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
   taxa_rf_anual: 13.75, ir_rf: 15,
   capital_risco: ['BITC11'], risco_teto: 5, risco_stop: -20, risco_realizar: 50, risco_fracao: 33,
-  risco_aporte_pct: 5, risco_revisado_em: '2026-12-03', risco_revisao_dias: 90, risco_stop_duro: -50,
-  risco_tese: 'Exposição pequena e de longo prazo ao bitcoin como ativo escasso e descorrelacionado, via ETF regulado (BITC11), com aportes fixos (preço médio no tempo) dentro do teto de 5% do patrimônio. Quebra a tese: problema de custódia/estrutura do ETF, proibição regulatória relevante ou o bitcoin perder a posição dominante entre os criptoativos.',
+  // 21/12/2026 · decisão do dono: manter o BITC11 a −53% (posição pequena, ~2,5% do patrimônio), sem aportes novos.
+  // O corte obrigatório passa a −80% e o aporte ao balde de risco vai a 0%: cada real novo vai para renda reinvestível.
+  risco_aporte_pct: 0, risco_revisado_em: '2026-12-21', risco_revisao_dias: 90, risco_stop_duro: -80,
+  risco_tese: 'Exposição pequena e de longo prazo ao bitcoin como ativo escasso e descorrelacionado, via ETF regulado (BITC11), com aportes fixos (preço médio no tempo) dentro do teto de 5% do patrimônio. Quebra a tese: problema de custódia/estrutura do ETF, proibição regulatória relevante ou o bitcoin perder a posição dominante entre os criptoativos. Decisão de 21/12/2026: manter a posição atual sem novos aportes; reavaliar em 90 dias ou se cair abaixo de −80%.',
 };
 
 /** Magic Number só vale para FIIs e pagadores maduros (bancos, energia). Nunca para crescimento. */
