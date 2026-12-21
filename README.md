@@ -16,6 +16,13 @@ Centro de comando **privado** da carteira INSA Dividend Army. É a sucessora do 
 | Peso do app | 412 KB de JS | 35 KB (12 KB comprimido) |
 | Hospedagem | Presa ao Manus | Sua conta Cloudflare (plano gratuito) |
 
+## Novidades da 2.28 · Tela estável
+
+- A atualização automática (a cada 2 min) **não redesenha mais a tela se nada mudou**.
+- Quando há dados novos, ela **espera você parar de mexer** (45 s sem tocar, rolar ou digitar) e redesenha **sem voltar ao topo**, mantendo abertas as seções que você abriu e sem reiniciar a fita de cotações nem os anéis.
+- O **Radar** ao vivo (30 s) também pausa enquanto você rola ou toca e preserva a posição.
+- Atualização do app pronta no computador: só um aviso, sem recarregar a tela.
+
 ## Novidades da 2.26 · O Manuel só na aba de cima
 
 - O console saiu do QG. O **QG** voltou a ser só a sala dos agentes: escritório vivo, elenco e relatórios do turno.
