@@ -75,3 +75,9 @@ Migrações são numeradas em `migrations/` e aplicadas pelo CI antes de cada pu
 - **Nada de framework no front:** HTML por template string com `esc()` em todo texto vindo de dados.
 - **Qualidade obrigatória:** `npm run check` (tsc com `noUnusedLocals`, eslint sem variáveis indefinidas ou mortas, testes). O CI bloqueia publicação se falhar.
 - **Testes** em `test/*.test.ts` com `node:test`: motor, matriz, relatório, respostas locais, voz, banco e precisão dos totais.
+
+## Cérebro (Obsidian)
+- `desktop/cerebro.ts`: o app do PC lê e escreve no cofre (só `.md`, só dentro da pasta escolhida).
+- `web/cerebro.js`: sincroniza (fila de escrita → cofre; notas alteradas → `/api/cerebro/notas`).
+- `src/cerebro.ts`: índice (`cerebro_notas`, coluna `busca` sem acentos), busca e ranqueamento, diário (`cerebro_saida`).
+- O Manuel recebe as 3 notas mais relevantes no bloco `<cerebro>` do sistema e cita `[[título]]`.

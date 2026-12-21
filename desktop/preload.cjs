@@ -1,6 +1,12 @@
 // Ponte mínima entre a interface e o app de Windows. Nenhum acesso a Node é exposto.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('insaDesktop', {
+  cerebro: {
+    status: () => ipcRenderer.invoke('insa:cerebro:status'),
+    escolher: () => ipcRenderer.invoke('insa:cerebro:escolher'),
+    ler: (desde) => ipcRenderer.invoke('insa:cerebro:ler', desde),
+    escrever: (itens) => ipcRenderer.invoke('insa:cerebro:escrever', itens),
+  },
   info: () => ipcRenderer.invoke('insa:info'),
   updateStatus: () => ipcRenderer.invoke('insa:update:status'),
   checkUpdates: () => ipcRenderer.invoke('insa:update:check'),

@@ -1,6 +1,12 @@
 // Ponte mínima para a página da nuvem: só atualizações do app e voltar ao modo local.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('insaShell', {
+  cerebro: {
+    status: () => ipcRenderer.invoke('insa:cerebro:status'),
+    escolher: () => ipcRenderer.invoke('insa:cerebro:escolher'),
+    ler: (desde) => ipcRenderer.invoke('insa:cerebro:ler', desde),
+    escrever: (itens) => ipcRenderer.invoke('insa:cerebro:escrever', itens),
+  },
   updateStatus: () => ipcRenderer.invoke('insa:update:status'),
   checkUpdates: () => ipcRenderer.invoke('insa:update:check'),
   installUpdate: () => ipcRenderer.invoke('insa:update:install'),

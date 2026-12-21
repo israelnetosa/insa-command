@@ -2,6 +2,14 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.35.0 — Cérebro: o cofre Obsidian
+- O app do PC lê o cofre Obsidian (só arquivos .md, ignora .obsidian e pastas ocultas, até 4.000 notas) e envia um índice para a nuvem do dono.
+- A cada pergunta à IA, o Manuel busca as notas relevantes (tickers, termos, título com peso, diário recente) e cita a nota como [[título]]; a resposta mostra "Do cérebro".
+- Diário do Manuel em "INSA Command/Diário/AAAA-MM-DD.md": conversas e lançamentos no razão. O diário volta ao índice: é a memória de longo prazo.
+- A escrita espera o PC numa fila (celular conversa normalmente); nada sobrescreve nota do Comandante; nada é gravado fora do cofre.
+- Ajustes → Cérebro · Obsidian: escolher a pasta do cofre, sincronizar agora, status. Sincronização automática ao abrir, a cada 5 min e ao voltar ao app.
+- Rótulos da voz: "Natural do Manuel, mentor".
+
 ## 2.34.0 — A voz do Manuel, mentor
 - Direção de voz nova: barítono maduro, mentor que já viveu muitos ciclos, português do Brasil (sotaque paulistano neutro), pausa antes da conclusão, ênfase no número que importa.
 - Emoção pelo conteúdo: alerta (firme, protetor), conquista (orgulho contido), ensino (paciente) e briefing (seguro). Uma emoção só por fala, todas as partes soam como a mesma pessoa.
