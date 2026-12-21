@@ -822,7 +822,7 @@ async function radar() {
   clearInterval(liveTimer);
   liveTimer = setInterval(() => {
     if (curView() !== 'radar') { clearInterval(liveTimer); return; }
-    if (document.visibilityState === 'visible' && liveAuto) liveTick(false);
+    if (document.visibilityState === 'visible' && liveAuto && Date.now() - ULTIMA_INTERACAO > 8000 && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) liveTick(false);
   }, 30000);
 }
 async function liveTick(forcar) {
@@ -831,6 +831,7 @@ async function liveTick(forcar) {
   try { LIVE = await api('/api/market/live' + (forcar ? '?forcar=1' : '')); vigiar(LIVE); }
   catch (e) { el.innerHTML = `<div class="alert atencao">Mercado indisponível agora: ${esc(e.message)}</div>`; return; }
   const L = LIVE, t = L.totais, pg = L.pregao;
+  const yAntes = scrollY, abertosR = [...el.querySelectorAll('details')].map(d => d.open);
   const flash = (r) => { const p = prev.get(r.ticker); return p == null || r.preco == null || p === r.preco ? '' : r.preco > p ? 'flash-up' : 'flash-down'; };
   el.innerHTML = `
     <div class="livebar">
@@ -866,6 +867,7 @@ async function liveTick(forcar) {
       <div class="r"><span class="num ${sign(r.var_dia_valor)}">${r.var_dia_valor ? (r.var_dia_valor > 0 ? '+' : '') + brl(r.var_dia_valor) : '—'}</span><span class="faint">${pct(r.peso)} · ${esc(atrasoTxt(r))}</span></div>
     </div>`).join('')}</div></section>
     <p class="faint">${esc(L.aviso)} Fontes: ${esc([...new Set(L.ativos.concat(L.indices).map(r => r.fonte).filter(Boolean))].join(', ') || '—')}. ${esc(pg.nota)}</p>`;
+  { const ds = [...el.querySelectorAll('details')]; if (ds.length === abertosR.length) ds.forEach((d, k) => { d.open = abertosR[k]; }); scrollTo({ top: yAntes, behavior: 'instant' }); }
   document.getElementById('auto').onchange = (e) => { liveAuto = e.target.checked; };
   document.getElementById('liveref').onclick = (e) => { e.target.disabled = true; liveTick(true); };
 }
@@ -1696,7 +1698,25 @@ async function load() {
     const c = cacheGet(); if (!c) throw e; S = c; offline = true;
   }
 }
-async function route(view) {
+// Atualização silenciosa: dados novos não podem "piscar" a tela nem jogar você para o topo.
+let VISTA_ATUAL = '', ULTIMA_INTERACAO = 0;
+['pointerdown', 'keydown', 'wheel', 'touchmove', 'scroll'].forEach(ev => addEventListener(ev, () => { ULTIMA_INTERACAO = Date.now(); }, { passive: true, capture: true }));
+const usuarioAtivo = () => Date.now() - ULTIMA_INTERACAO < 45000 || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || !!String(getSelection?.() || '').trim();
+const assinaturaEstado = (e) => { try { return JSON.stringify([e.totais, (e.posicoes || []).map(p => [p.ticker, p.preco, p.qtd, p.var_dia]), e.alertas?.length, e.ordem_mensal?.compra?.ticker]); } catch { return Math.random() + ''; } };
+async function atualizarSilencioso() {
+  const y = scrollY, abertos = [...document.querySelectorAll('#app details')].map(d => d.open);
+  // animações contínuas (fita de cotações, anéis do reator) continuam de onde estavam, sem "pular"
+  const SEL = ['.tape-trilho', '.reator .giro', '.reator .giro-r', '.tl-col'];
+  const tempos = SEL.map(q => [...document.querySelectorAll(q)].map(el => el.getAnimations?.()[0]?.currentTime ?? null));
+  $app.classList.add('silencioso');
+  await route(undefined, { silencioso: true });
+  SEL.forEach((q, i) => [...document.querySelectorAll(q)].forEach((el, k) => { const t = tempos[i][k]; const an = el.getAnimations?.()[0]; if (an && t != null) an.currentTime = t; }));
+  requestAnimationFrame(() => $app.classList.remove('silencioso'));
+  const novos = [...document.querySelectorAll('#app details')];
+  if (novos.length === abertos.length) novos.forEach((d, i) => { d.open = abertos[i]; });
+  scrollTo({ top: y, behavior: 'instant' });
+}
+async function route(view, { silencioso = false } = {}) {
   if (view === 'gate') { history.replaceState(null, '', '#/'); return gate(); }
   // rota pedida explicitamente vence a do endereço (ex.: voltar ao cockpit depois de gravar)
   const alvo = (typeof view === 'string' && view) || location.hash.slice(2) || 'cockpit';
@@ -1708,7 +1728,8 @@ async function route(view) {
   try {
     if (!S) await load();
     await ({ cockpit, qg, radar, posicoes, registrar: () => registrar(new URLSearchParams(q || '')), estrategia, razao, plano, ajustes, migracao })[v]();
-    window.scrollTo(0, 0);
+    if (!silencioso && VISTA_ATUAL !== v + (q || '')) window.scrollTo(0, 0);
+    VISTA_ATUAL = v + (q || '');
     if (!SAUDOU && !offline) { SAUDOU = true; setTimeout(() => saudacaoDiaria(), 700); }
     ligarEscutaSePreciso();
     puxaManuel(v);
@@ -1716,11 +1737,26 @@ async function route(view) {
 }
 window.addEventListener('hashchange', () => { if (S || offline) route(); });
 // Atualiza o estado a cada 2 min com o app aberto e visível (cotações chegam pelo cron)
-setInterval(async () => { if (S && document.visibilityState === 'visible') { const v = (location.hash.slice(2) || 'cockpit').split('?')[0]; if (['registrar', 'radar', 'migracao', 'qg'].includes(v) || document.querySelector('.rosto-conversa')) return; try { await load(); if (['cockpit', 'posicoes'].includes(v)) route(); } catch {} } }, 120000);
+// Atualiza os dados a cada 2 min com o app visível. A tela só é redesenhada se algo mudou de verdade,
+// nunca enquanto você lê, rola ou digita, e sem mudar a posição da página nem fechar o que estava aberto.
+let REDESENHO_PENDENTE = false;
+setInterval(async () => {
+  if (!S || document.visibilityState !== 'visible') return;
+  const v = curView();
+  if (['registrar', 'radar', 'migracao', 'qg', 'ajustes', 'razao'].includes(v) || document.querySelector('.rosto-conversa, .rosto')) return;
+  const antes = assinaturaEstado(S);
+  try { await load(); } catch { return; }
+  if (assinaturaEstado(S) === antes && !REDESENHO_PENDENTE) return;
+  if (!['cockpit', 'posicoes'].includes(v)) return;
+  if (usuarioAtivo()) { REDESENHO_PENDENTE = true; return; }
+  REDESENHO_PENDENTE = false; atualizarSilencioso();
+}, 120000);
+// se havia dados novos esperando, aplica quando você para de mexer por um tempo
+setInterval(() => { if (REDESENHO_PENDENTE && !usuarioAtivo() && ['cockpit', 'posicoes'].includes(curView()) && document.visibilityState === 'visible' && !document.querySelector('.rosto')) { REDESENHO_PENDENTE = false; atualizarSilencioso(); } }, 15000);
 if (!DESK && !SHELL && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 if (SHELL) {
   SHELL.updateStatus().then(s => { UPD = s; });
-  SHELL.onUpdate((s) => { const antes = UPD?.estado; UPD = s; if (s.estado === 'pronta' && antes !== 'pronta' && S) { toast(s.texto, 6000); route(); } });
+  SHELL.onUpdate((s) => { const antes = UPD?.estado; UPD = s; if (s.estado === 'pronta' && antes !== 'pronta' && S) toast(s.texto, 6000); });
   SHELL.onVisivel?.((v) => document.documentElement.classList.toggle('pausado', !v));
 }
 if (DESK) {
@@ -1729,7 +1765,7 @@ if (DESK) {
   DESK.onUpdate((s) => {
     const antes = UPD?.estado; UPD = s;
     const tx = document.getElementById('updtx'); if (tx) tx.textContent = s.texto || '';
-    if (s.estado === 'pronta' && antes !== 'pronta' && S) { toast(s.texto, 6000); route(); }
+    if (s.estado === 'pronta' && antes !== 'pronta' && S) toast(s.texto, 6000);
   });
 }
 gate();
