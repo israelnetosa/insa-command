@@ -20,7 +20,7 @@ test('CDI ≈ Selic − 0,10 e cache de 12 h', () => {
 });
 
 test('buscarJuros lê SGS (dd/mm/aaaa, vírgula) e o Focus', async () => {
-  const f = (async (u: string) => new Response(JSON.stringify(String(u).includes('sgs')
+  const f = (async (u: string, _o?: any) => new Response(JSON.stringify(String(u).includes('sgs')
     ? [{ data: '19/12/2026', valor: '13,75' }]
     : { value: [{ Data: '2026-12-11', DataReferencia: '2029', Mediana: 10.5 }] }))) as any;
   const j = await buscarJuros(f);

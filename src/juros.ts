@@ -26,16 +26,23 @@ export function lerFocus(linhas: { Data: string; DataReferencia: string; Mediana
   return { focus, data };
 }
 
+// a API do BCB recusa pedidos sem cabeçalhos de navegador (403 vindo de servidores)
+const CAB = { 'User-Agent': 'Mozilla/5.0 (compatible; INSA-Command/2; +https://insa-command.insa-army.workers.dev)', Accept: 'application/json' };
+
 export async function buscarJuros(f: typeof fetch = fetch): Promise<Juros> {
-  const [rs, rf] = await Promise.all([f(SGS), f(FOCUS)]);
-  if (!rs.ok) throw new Error(`BCB/SGS ${rs.status}`);
-  const s = (await rs.json()) as { data: string; valor: string }[];
-  const selic = Number(String(s.at(-1)?.valor ?? '').replace(',', '.'));
-  if (!Number.isFinite(selic) || selic <= 0) throw new Error('Selic inválida');
-  const [d, m, a] = String(s.at(-1)!.data).split('/');
+  const [rs, rf] = await Promise.all([f(SGS, { headers: CAB }).catch(() => null), f(FOCUS, { headers: CAB }).catch(() => null)]);
   let focus: Record<string, number> = {}, dataFocus: string | null = null;
-  if (rf.ok) { const j = (await rf.json()) as { value: any[] }; const r = lerFocus(j.value ?? []); focus = r.focus; dataFocus = r.data; }
-  return { selic, data_selic: `${a}-${m}-${d}`, focus, data_focus: dataFocus, atualizado_em: Date.now() };
+  if (rf?.ok) { const j = (await rf.json()) as { value: any[] }; const r = lerFocus(j.value ?? []); focus = r.focus; dataFocus = r.data; }
+  let selic = NaN, dataSelic = '';
+  if (rs?.ok) {
+    const s = (await rs.json()) as { data: string; valor: string }[];
+    selic = Number(String(s.at(-1)?.valor ?? '').replace(',', '.'));
+    const [d, m, a] = String(s.at(-1)?.data ?? '').split('/'); dataSelic = a ? `${a}-${m}-${d}` : '';
+  }
+  // reserva: sem a série da Selic, usa a mediana do Focus para o ano corrente (no fim do ano, é a taxa vigente)
+  if (!(selic > 0)) { const ano = String(new Date().getUTCFullYear()); if (focus[ano] > 0) { selic = focus[ano]; dataSelic = dataFocus ?? ''; } }
+  if (!(selic > 0)) throw new Error(`Banco Central indisponível (SGS ${rs?.status ?? 'sem resposta'}, Focus ${rf?.status ?? 'sem resposta'})`);
+  return { selic, data_selic: dataSelic, focus, data_focus: dataFocus, atualizado_em: Date.now() };
 }
 
 export const jurosVelho = (j: Juros | null | undefined, agora = Date.now()) => !j || agora - (j.atualizado_em || 0) > 12 * 3600e3;
