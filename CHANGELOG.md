@@ -2,6 +2,8 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.33.2 — Selic automática pela brapi (BRAPI_TOKEN ativo); a atualização automática mantém o último Focus registrado
+
 ## 2.33 · Núcleo por bloco
 
 - Até R$ 25 mil de patrimônio, **só os 2 ativos de maior renda de cada bloco recebem aporte** (DY corrente; empate pelo maior valor). Os demais ficam como estão, sem aporte e sem venda, até a carteira passar de R$ 25 mil. Migalhas não compõem: cada real vai para onde gera mais renda para reinvestir.
