@@ -4,7 +4,6 @@
 
 const R = (v, d = 2) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: d, maximumFractionDigits: d });
 const P = (v, d = 1) => `${(Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d })}%`;
-const N = (v, d = 0) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 const curto = (n) => n.split(' ').filter(w => !/^(Filho|Jr\.?|Junior|Neto)$/i.test(w)).slice(-1)[0] || n;
 

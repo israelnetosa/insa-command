@@ -533,11 +533,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const it = eb.PLUGGY_ITEM_ID && credenciais(env) ? await itemExiste(env, fetch, eb.PLUGGY_ITEM_ID) : null;
     return json({ configurado: bancoConfigurado(eb), credenciais: credenciais(env), conexao: it, conectado_no_app: !!(await itemSalvo()), client_id: fmt(env.PLUGGY_CLIENT_ID), client_secret: fmt(env.PLUGGY_CLIENT_SECRET), item_id: fmt(env.PLUGGY_ITEM_ID) });
   }
-  if ((path === '/api/banco/bruto' || path === '/api/banco/conferencia') && req.method === 'GET') {
+  if (path === '/api/banco/conferencia' && req.method === 'GET') {
     try {
       const banco = await lerBanco(await envBanco());
       await audit(env, 'banco_leitura', { investimentos: banco.investimentos.length });
-      if (path === '/api/banco/bruto') return json(banco);
       const st = await state(env);
       return json({ conexao: banco.conexao, ...conferir(st.posicoes, banco), caixa_app: st.totais.caixa,
         contas: banco.contas.map((c: any) => ({ tipo: c.tipo, subtipo: c.subtipo, nome: c.nome, saldo: c.saldo })) });

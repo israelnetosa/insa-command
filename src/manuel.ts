@@ -90,7 +90,6 @@ export interface Resultado {
   uso: { entrada: number; saida: number };
 }
 
-const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // ───────── dossiê (dado, não instrução) ─────────
 export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: string[]; lentes?: any[]; agora?: Date }) {

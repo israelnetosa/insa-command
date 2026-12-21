@@ -237,3 +237,42 @@ test('Capital de Risco: orçamento fixo do aporte, fora da trava e limitado ao t
   const cheio = REAL.map(x => x.ticker === 'BITC11' ? { ...x, qtd: 10, valor: 600 } : x);
   assert.equal(ordemAporte(cheio, 10.1, 387.91, 500, MZ).capital_risco, null);  // acima do teto de 5%: nada
 });
+
+test('precisão dos totais: patrimônio, custo × mercado, resultado do dia e pesos fecham', () => {
+  const agora = Date.now();
+  const q = (ticker: string, preco: number, fechamento_ant: number) => ({ ticker, preco, fechamento_ant, fonte: 't', cotado_em: agora, buscado_em: agora });
+  const st = buildState({ movements: [
+      { data: '2026-01-01', tipo: 'aporte', valor: 3000 },
+      { data: '2026-01-02', tipo: 'compra', ticker: 'ITUB4', qtd: 10, preco: 40 },
+      { data: '2026-01-02', tipo: 'compra', ticker: 'CMIG4', qtd: 50, preco: 10 },
+      { data: '2026-01-03', tipo: 'aplicacao_rf', valor: 1000 },
+    ] as any, assets: [], fases: [], aporte_mensal: 0,
+    quotes: [q('ITUB4', 44, 40), q('CMIG4', 9.3, 10)] as any,
+    missao: { meta_mensal: 20000, dy_missao: 10, marcos: [100], teto_concentracao: 25 } });
+  const t = st.totais;
+  assert.equal(t.investido, 10 * 44 + 50 * 9.3);                      // 905 a mercado
+  assert.equal(t.resultado, Math.round((905 - 900) * 100) / 100);      // custo 900 → mercado 905
+  assert.equal(t.caixa, 3000 - 900 - 1000);
+  assert.equal(t.patrimonio, t.investido + t.caixa + t.renda_fixa);
+  assert.equal(t.resultado_dia, Math.round((10 * 4 + 50 * -0.7) * 100) / 100);
+  const pesoRV = st.posicoes.reduce((s: number, p: any) => s + p.peso, 0);
+  assert.ok(Math.abs(pesoRV - 100) < 0.05, String(pesoRV));
+  const itub = st.posicoes.find((p: any) => p.ticker === 'ITUB4');
+  assert.equal(itub.resultado_pct, 10);
+  assert.equal(itub.peso_patrimonio, Math.round(440 / t.patrimonio * 10000) / 100);
+  // alerta de variação: 10% no dia é crítico; −7% também; abaixo de 3% não alerta
+  const alerta = (tk: string) => st.alertas.find((a: any) => a.texto.startsWith(tk));
+  assert.equal(alerta('ITUB4')?.nivel, 'critico');
+  assert.equal(alerta('CMIG4')?.nivel, 'critico');
+});
+
+test('alerta de variação do dia: 3% a 6% é atenção, não crítico', () => {
+  const agora = Date.now();
+  const st = buildState({ movements: [
+      { data: '2026-01-01', tipo: 'aporte', valor: 1000 },
+      { data: '2026-01-02', tipo: 'compra', ticker: 'RADL3', qtd: 10, preco: 20 },
+    ] as any, assets: [], fases: [], aporte_mensal: 0,
+    quotes: [{ ticker: 'RADL3', preco: 19.3, fechamento_ant: 20, fonte: 't', cotado_em: agora, buscado_em: agora }] as any,
+    missao: { meta_mensal: 20000, dy_missao: 10, marcos: [100], teto_concentracao: 25 } });
+  assert.equal(st.alertas.find((a: any) => a.texto.startsWith('RADL3'))?.nivel, 'atencao');
+});
