@@ -832,7 +832,7 @@ function ajustes() {
     try {
       const r = await api('/api/admin/convite', { method: 'POST', body: { slug: e.target.slug.value.trim().toLowerCase() } });
       const msg = `Olá! O seu INSA Command está pronto.\n\n1) No iPhone, abra no Safari: ${r.url}\n   Toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n   No PC com Windows, instale: https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n2) Código de convite: ${r.codigo}\n3) O Manuel, seu mentor, conduz o resto.\n\nGuarde este código: ele vale só para o primeiro aparelho.`;
-      box.innerHTML = `<p>${r.no_ar ? (r.ja_ativado ? '<span class="tag">no ar · já ativada pelo cliente</span>' : '<span class="tag">no ar · aguardando o cliente</span>') : '<span class="tag espera">ainda não publicada</span>'}</p>
+      box.innerHTML = `${r.no_ar ? `<p>${r.ja_ativado ? '<span class="tag">já ativada pelo cliente</span>' : '<span class="tag">no ar · aguardando o cliente</span>'}</p>` : ''}
         <p>Endereço: <code>${esc(r.url)}</code><br>Convite: <b class="ob-codigo">${esc(r.codigo)}</b></p>
         <textarea readonly rows="9" style="width:100%">${esc(msg)}</textarea><div class="actions"><button type="button" class="btn ghost" id="cli-copiar">Copiar mensagem</button></div>`;
       document.getElementById('cli-copiar').onclick = () => navigator.clipboard?.writeText(msg).then(() => toast('Mensagem copiada.'), () => toast('Selecione e copie o texto.'));
