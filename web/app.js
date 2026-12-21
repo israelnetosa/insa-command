@@ -675,7 +675,7 @@ function ajustes() {
             <label>Consultas à IA por dia<input name="limite_diario" type="number" min="1" max="1000"></label>
             <label>Teto de tokens por dia<input name="limite_tokens" type="number" min="5000" max="5000000" step="5000"></label>
             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="economico" style="width:auto;min-height:0"> Modo econômico (respostas locais, cache e modelos mais baratos)</label>
-            <label>Voz<select name="voz_motor"><option value="gemini">Natural J.A.R.V.I.S. (Gemini, recomendada)</option><option value="windows">Voz do aparelho (grátis, offline)</option><option value="desligada">Desligada</option></select></label>
+            <label>Voz<select name="voz_motor"><option value="gemini">Natural do Manuel, mentor (Gemini, recomendada)</option><option value="windows">Voz do aparelho (grátis, offline)</option><option value="desligada">Desligada</option></select></label>
             <label>Timbre (natural)<select name="voz_nome">${VOZES_MASCULINAS.map(([v, d]) => `<option value="${v}">${v} · ${d}</option>`).join('')}</select></label>
             <label>Voz do aparelho (só neste aparelho)<select id="vozap"><option value="">automática (masculina, se houver)</option></select></label>
             <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="fala_auto" style="width:auto;min-height:0"> Falar as respostas automaticamente</label>

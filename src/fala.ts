@@ -3,7 +3,7 @@
 
 /** Vozes masculinas do Gemini TTS, da mais "J.A.R.V.I.S." para a mais informal. */
 export const VOZES_MASCULINAS: [string, string][] = [
-  ['Charon', 'grave e informativa (padrão)'],
+  ['Charon', 'barítono grave, o mentor (padrão)'],
   ['Algieba', 'suave'],
   ['Sadaltager', 'experiente'],
   ['Iapetus', 'clara'],
