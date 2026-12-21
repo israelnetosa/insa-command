@@ -225,7 +225,7 @@ function cardOrdem(s) {
     o.compra ? `<a class="btn ghost" href="#/registrar?tipo=compra&ticker=${encodeURIComponent(o.compra.ticker)}&qtd=${o.compra.qtd}&preco=${o.compra.preco}">Registrar compra executada</a>` : '',
     o.renda_fixa > 0 ? `<a class="btn ghost" href="#/registrar?tipo=aplicacao_rf&valor=${o.renda_fixa}">Registrar aplicação RF</a>` : '',
   ].join('');
-  return `<div class="card"><div class="eyebrow">Ordem de execução · aporte de ${brl(ap)}</div>
+  return `<div class="card"><div class="eyebrow">Ordem de execução · aporte mínimo de ${brl(ap)}${s.totais?.aporte_medio > ap ? ` · seu ritmo real é ${brl(s.totais.aporte_medio, 0)}/mês` : ''}</div>
     ${linhas ? `<div class="ord-lista">${linhas}</div>` : `<p class="muted">Sem destino: defina o aporte mensal nos Ajustes.</p>`}
     ${just ? `<p class="faint ord-just">${esc(just)}.</p>` : ''}
     ${(() => { const extra = Math.round(((o.renda_fixa || 0) + (o.compra?.valor || 0) - ap) * 100) / 100; return extra > 0.004 ? `<p class="faint ord-just">Inclui ${brl(extra)} que já estavam no caixa da conta.</p>` : ''; })()}
@@ -283,7 +283,7 @@ function heroCockpit(s) {
     </div>
     <div class="hero-marco"><div class="hero-marco-topo"><span>Rumo a ${brl(m.proximo_marco, 0)}/mês</span><b class="num">${nf(m.progresso_marco, 1)}%</b></div>
       <div class="hero-barra"><i style="width:${Math.min(100, m.progresso_marco)}%"></i></div>
-      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês${(() => { const r = (s.radar || []).find(x => !x.atingido); const p = (n) => n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return r?.meses ? ` · ~${p(r.meses)} no ritmo atual${r.meses_aporte_dobrado ? `, ~${p(r.meses_aporte_dobrado)} com o aporte em dobro` : ''}` : ''; })()} · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
+      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês${(() => { const r = (s.radar || []).find(x => !x.atingido); const p = (n) => n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return r?.meses ? ` · ~${p(r.meses)} no seu ritmo real (${brl(s.totais.aporte_projecao || 0, 0)}/mês)${r.meses_aporte_dobrado ? `, ~${p(r.meses_aporte_dobrado)} com o dobro` : ''}` : ''; })()} · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
   </section>`;
 }
 
@@ -587,7 +587,7 @@ function plano() {
       <div class="grid g2">${PILARES.map(([n, o, r]) => `<p style="margin:0 0 10px"><b>${n}</b> <span class="tag">${o}</span><br><span class="faint">${r}</span></p>`).join('')}</div>
       <p class="faint">Baldes: <b>Base Patrimonial</b> (matriz 5x20, nunca vende no prejuízo) · <b>Capital de Risco</b> (${esc((s.baldes?.risco?.tickers || []).join(', ') || '—')}: tese escrita, ${s.matriz?.regras?.risco_aporte_pct ?? 0}% do aporte, teto 5%, revisão a −20%, corte a ${s.matriz?.regras?.risco_stop_duro ?? -80}%, realização de 1/3 a +50%).</p></section>
     <section class="card"><h2>Projeção dos marcos</h2><p class="faint">Aporte mensal de ${brl(s.aporte_mensal ?? 0)} e reinvestimento de 100% dos proventos, a partir do patrimônio atual.</p>
-      <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${n === 'aporte_dobrado' ? 'aporte em dobro' : n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.${c.aporte ? ` · ${brl(c.aporte, 0)}/mês` : ''}</span></th>`).join('')}</tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${({ aporte_dobrado: 'aporte em dobro', aporte_minimo: 'só o mínimo', base: 'base (ritmo real)' })[n] || n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.${c.aporte ? ` · ${brl(c.aporte, 0)}/mês` : ''}</span></th>`).join('')}</tr></thead><tbody>
       ${proj.marcos.base.map((m, i) => `<tr><td>${brl(m.renda, 0)}</td>${Object.keys(proj.cenarios).map(n => `<td>${anos(proj.marcos[n][i].meses)}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>`);
 }

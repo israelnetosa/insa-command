@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.32 · Aporte real, não o mínimo
+
+- O aporte mensal das configurações (R$ 500) passa a ser tratado como **mínimo**. O app calcula a **média real** dos aportes lançados no razão (desde o primeiro mês com aporte) e usa essa média nas projeções e nos prazos dos marcos.
+- Novo cenário "só o mínimo" no Plano, para comparar com o ritmo real; "aporte em dobro" passa a dobrar o ritmo real.
+- Cockpit, Ordem de execução, leitura do dia e Manuel mostram o ritmo real ao lado do mínimo.
+
 ## 2.31 · Juros reais e prazo de cada marco
 
 - **Selic e Boletim Focus do Banco Central** (SGS 432 e Expectativas de Mercado), renovados a cada 12 h pelo cron e guardados em `settings.juros`. Rota `GET/POST /api/juros`.
