@@ -219,7 +219,9 @@ test('Zurique: BITC11 é Capital de Risco, fica fora da fila da Base e tem gatil
   assert.deepEqual(b.risco.tickers, ['BITC11']);
   assert.equal(b.gatilhos[0].gatilho, null);                  // 59,81 vs 66,91 = −10,6%: ainda acima do corte de −20%
   const caiu = REAL.map(p => p.ticker === 'BITC11' ? { ...p, preco: 30, valor: 60 } : p);   // −55%: corte obrigatório
-  assert.equal(baldes(caiu, 10.1, 387.91, MZ).gatilhos[0].gatilho, 'corte');
+  const MZR = { ...MZ, risco_aporte_pct: 5, risco_stop_duro: -50, risco_revisado_em: '2026-12-03' };   // regra original do balde
+  assert.equal(baldes(caiu, 10.1, 387.91, MZR).gatilhos[0].gatilho, 'corte');
+  assert.equal(baldes(caiu, 10.1, 387.91, MZ).gatilhos[0].gatilho, null);     // decisão de 21/12: corte só em −80%
   const o = ordemAporte(REAL, 10.1, 387.91, 5000, { ...MZ, congelados: [] });
   assert.ok(!o.fila.flatMap(f => f.candidatos.map(c => c.ticker)).includes('BITC11'));
   assert.equal(filaCompleta(REAL, 10.1, 387.91, MZ, o).find(x => x.ticker === 'BITC11')?.grupo, 'capital_risco');
@@ -227,15 +229,17 @@ test('Zurique: BITC11 é Capital de Risco, fica fora da fila da Base e tem gatil
 
 test('Capital de Risco: orçamento fixo do aporte, fora da trava e limitado ao teto; tese revista suspende o gatilho', async () => {
   const { avaliarRisco } = await import('../src/matriz.ts');
-  const o = ordemAporte(REAL, 10.1, 387.91, 500, MZ);
+  assert.equal(ordemAporte(REAL, 10.1, 387.91, 500, MZ).capital_risco, null);   // decisão de 21/12: sem aporte novo no BITC11
+  const MZR = { ...MZ, risco_aporte_pct: 5, risco_stop_duro: -50, risco_revisado_em: '2026-12-03' };   // mecanismo com a regra original
+  const o = ordemAporte(REAL, 10.1, 387.91, 500, MZR);
   assert.equal(o.capital_risco?.valor, 25);              // 5% de 500
   assert.ok(o.renda_fixa >= 250);                         // a trava de caixa continua inteira
   const p = { ticker: 'BITC11', qtd: 2, preco: 52.8, preco_medio: 66.91, valor: 105.6, var_dia: 0 };
-  assert.equal(avaliarRisco(p, MZ, {}, '2026-12-10').gatilho, null);          // −21%, tese revista há 7 dias
-  assert.equal(avaliarRisco(p, MZ, {}, '2027-04-01').gatilho, 'corte');       // revisão vencida
-  assert.equal(avaliarRisco({ ...p, preco: 30 }, MZ, {}, '2026-12-10').gatilho, 'corte');   // −55%: corte obrigatório
+  assert.equal(avaliarRisco(p, MZR, {}, '2026-12-10').gatilho, null);          // −21%, tese revista há 7 dias
+  assert.equal(avaliarRisco(p, MZR, {}, '2027-04-01').gatilho, 'corte');       // revisão vencida
+  assert.equal(avaliarRisco({ ...p, preco: 30 }, MZR, {}, '2026-12-10').gatilho, 'corte');   // −55%: corte obrigatório
   const cheio = REAL.map(x => x.ticker === 'BITC11' ? { ...x, qtd: 10, valor: 600 } : x);
-  assert.equal(ordemAporte(cheio, 10.1, 387.91, 500, MZ).capital_risco, null);  // acima do teto de 5%: nada
+  assert.equal(ordemAporte(cheio, 10.1, 387.91, 500, MZR).capital_risco, null);  // acima do teto de 5%: nada
 });
 
 test('precisão dos totais: patrimônio, custo × mercado, resultado do dia e pesos fecham', () => {

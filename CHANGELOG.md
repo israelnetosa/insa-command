@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.29.1 · Decisão sobre o BITC11
+
+- Tese do Capital de Risco atualizada em 21/12/2026: o dono mantém a posição a −53% (≈2,5% do patrimônio), **sem aportes novos**.
+- Orçamento do balde de risco no aporte: 5% → **0%**. Corte obrigatório: −50% → **−80%**. Nova revisão em 90 dias.
+- Prompt do M.A.N.U.E.L., Conselho de Mestres e tela de Estratégia mostram a regra nova.
+
 ## 2.29 · Revisão geral de qualidade
 
 - **Código morto removido:** o console antigo do Manuel (avatar embutido, holograma, compactação ao rolar), funções sem uso, o protótipo `componentes/OphanimCore.tsx` e cerca de 80 regras de estilo que nenhuma tela usava mais.
