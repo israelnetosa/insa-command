@@ -75,7 +75,7 @@ async function atualizarJuros(env: Env, forcar = false): Promise<Juros | null> {
   const r = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'juros'`).first<{ valor: string }>();
   const atual = r ? (JSON.parse(r.valor) as Juros) : null;
   if (!forcar && !jurosVelho(atual)) return atual;
-  const novo = await buscarJuros();
+  const novo = await buscarJuros(fetch, env.BRAPI_TOKEN);
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(novo)).run();
   return novo;
 }
