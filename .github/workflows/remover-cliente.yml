@@ -1,0 +1,35 @@
+# Remove a nuvem de um cliente: apaga o Worker e o banco D1 dele (os dados somem de vez).
+# Só roda à mão, e só se o identificador for digitado duas vezes iguais.
+name: Remover nuvem de cliente
+on:
+  workflow_dispatch:
+    inputs:
+      slug: { description: 'Identificador da nuvem (ex.: cliente-02)', required: true }
+      confirmar: { description: 'Digite o identificador de novo para confirmar', required: true }
+permissions:
+  contents: read
+concurrency:
+  group: nuvens-clientes
+  cancel-in-progress: false
+jobs:
+  remover:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Remover
+        run: |
+          set -euo pipefail
+          slug="${{ github.event.inputs.slug }}"
+          [ "$slug" = "${{ github.event.inputs.confirmar }}" ] || { echo "::error::Confirmação diferente do identificador."; exit 1; }
+          echo "$slug" | grep -Eq '^[a-z0-9]([a-z0-9-]{0,22}[a-z0-9])?$' || { echo "::error::Identificador inválido."; exit 1; }
+          if node -e 'process.exit(require("./clientes.json").clientes.includes(process.argv[1])?0:1)' "$slug"; then echo "::error::Tire $slug de clientes.json antes (senão a próxima versão recria a nuvem)."; exit 1; fi
+          for k in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do v=$(printf '%s' "${!k}" | tr -d '[:space:]'); echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"; export $k="$v"; done
+          npx wrangler delete --name "insa-$slug" --force || echo "Worker insa-$slug já não existia."
+          npx wrangler d1 delete "insa-$slug" -y || echo "Banco insa-$slug já não existia."
+          echo "### Nuvem $slug removida (Worker e banco)" >> "$GITHUB_STEP_SUMMARY"
