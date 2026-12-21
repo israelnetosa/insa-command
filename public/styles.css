@@ -1018,3 +1018,10 @@ input, select, textarea { border-radius: 10px; }
 .esc-fita { font-size: calc(8.5px * var(--k, 1)); line-height: 1.9; padding-bottom: calc(8px * var(--k, 1)); }
 /* 2.28 · redesenho silencioso: nada entra "animando" quando só os dados mudaram */
 #app.silencioso .painel, #app.silencioso .card { animation: none !important; }
+/* 2.31 · cenário de juros */
+.juros-linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 1px; border-radius: 12px; overflow: hidden; background: rgba(120,220,255,.12); margin: 8px 0 10px; }
+.juros-linha > div { display: grid; gap: 2px; padding: 10px 12px; background: rgba(5,16,26,.75); }
+.juros-linha span { font-size: 12px; color: var(--tx2); }
+.juros-linha b { font: 650 19px var(--sans); letter-spacing: -.01em; }
+.juros-linha em { font-style: normal; font-size: 11px; color: var(--tx3); }
+.juros-linha > div:first-child b { color: #ffcf8a; }

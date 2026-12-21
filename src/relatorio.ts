@@ -49,11 +49,12 @@ export function relatorioNucleo(s: any, ordem: any, aporte: number, opts: { rend
 
 
   const radar: any[] = s.radar ?? [];
+  const prazo = (m: number) => m < 24 ? `${m} meses` : `${num(m / 12, 1)} anos`;
   const prox = radar.find(r => !r.atingido);
   // radar enxuto: os dois próximos marcos e o patrimônio alvo
   const futuros = radar.filter(r => !r.atingido).slice(0, 2);
   const escala = [
-    ...futuros.map(r => `- ${brl(r.marco)}/mês: ${num(r.progresso, 1)}% · faltam ${brl(r.falta)}/mês${r.capital_extra ? ` (~${brl(r.capital_extra)} de patrimônio)` : ''}.`),
+    ...futuros.map(r => `- ${brl(r.marco)}/mês: ${num(r.progresso, 1)}% · faltam ${brl(r.falta)}/mês${r.capital_extra ? ` (~${brl(r.capital_extra)} de patrimônio)` : ''}${r.meses ? ` · ~${prazo(r.meses)} no ritmo atual${r.meses_aporte_dobrado ? ` (com o aporte em dobro: ~${prazo(r.meses_aporte_dobrado)})` : ''}` : ''}.`),
     s.missao?.patrimonio_alvo ? `- Meta R$ 20 mil/mês (patrimônio ${brl(s.missao.patrimonio_alvo)}): ${num(tot.patrimonio / s.missao.patrimonio_alvo * 100, 2)}% percorrido.` : '',
     prox && opts.rendaExtra ? `- Este aporte encurta o próximo marco em ${brl(opts.rendaExtra)}/mês.` : '',
   ].filter(Boolean);

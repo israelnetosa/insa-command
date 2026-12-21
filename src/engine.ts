@@ -163,11 +163,16 @@ export function faseAtual(patrimonio: number, fases: Fase[]): Fase | undefined {
 }
 
 /** Meses até cada marco de renda mensal, com reinvestimento total. */
-export function projecao(patrimonio: number, aporte: number, marcos: number[]) {
-  const cenarios = {
-    conservador: { dy: 6.0, valorizacao: 0 },
-    base:        { dy: 7.1, valorizacao: 2 },
-    otimista:    { dy: 8.0, valorizacao: 4 },
+/** Projeção até cada marco de renda: reinvestindo tudo, com o DY real da carteira (não um número fixo).
+ *  Inclui o cenário "aporte dobrado" para mostrar o efeito da principal alavanca: quanto entra por mês. */
+export function projecao(patrimonio: number, aporte: number, marcos: number[], dyAtual = 7.1) {
+  const dy = Math.max(4, Math.min(16, dyAtual || 7.1));
+  const r1 = (n: number) => Math.round(n * 10) / 10;
+  const cenarios: Record<string, { dy: number; valorizacao: number; aporte: number }> = {
+    conservador:     { dy: r1(dy - 1.5), valorizacao: 0, aporte },
+    base:            { dy: r1(dy), valorizacao: 2, aporte },
+    otimista:        { dy: r1(dy + 1), valorizacao: 4, aporte },
+    aporte_dobrado:  { dy: r1(dy), valorizacao: 2, aporte: aporte * 2 },
   };
   const out: Record<string, { renda: number; meses: number | null }[]> = {};
   for (const [nome, c] of Object.entries(cenarios)) {
@@ -176,7 +181,7 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[]) {
     let pat = patrimonio;
     const res: { renda: number; meses: number | null }[] = marcos.map(m => ({ renda: m, meses: null }));
     for (let mes = 1; mes <= 12 * 60; mes++) {
-      pat = pat * (1 + gMes) + pat * yMes + aporte;
+      pat = pat * (1 + gMes) + pat * yMes + c.aporte;
       const renda = pat * yMes;
       for (const r of res) if (r.meses == null && renda >= r.renda) r.meses = mes;
       if (res.every(r => r.meses != null)) break;
@@ -292,6 +297,8 @@ export function buildState(input: {
     regra: 'só FIIs, bancos e energia (crescimento fora)',
   };
 
+  const dyProj = investido + rf ? rendaTotal * 12 / (investido + rf) * 100 : 0;
+  const proj = projecao(patrimonio, input.aporte_mensal, MZ.marcos, dyProj);
   return {
     gerado_em: agora.toISOString(),
     magic: sensor,
@@ -327,8 +334,9 @@ export function buildState(input: {
     ordem_mensal: ordemMensal,
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),
-    radar: radarEscala(rendaRef, MZ, input.aporte_mensal, investido ? rendaEstMes * 12 / investido * 100 : 0),
-    projecao: projecao(patrimonio, input.aporte_mensal, MZ.marcos),
+    radar: radarEscala(rendaRef, MZ, input.aporte_mensal, investido ? rendaEstMes * 12 / investido * 100 : 0)
+      .map((r, i) => ({ ...r, meses: proj.marcos.base[i]?.meses ?? null, meses_aporte_dobrado: proj.marcos.aporte_dobrado[i]?.meses ?? null })),
+    projecao: proj,
     alertas,
   };
 }

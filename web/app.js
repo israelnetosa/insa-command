@@ -283,7 +283,7 @@ function heroCockpit(s) {
     </div>
     <div class="hero-marco"><div class="hero-marco-topo"><span>Rumo a ${brl(m.proximo_marco, 0)}/mês</span><b class="num">${nf(m.progresso_marco, 1)}%</b></div>
       <div class="hero-barra"><i style="width:${Math.min(100, m.progresso_marco)}%"></i></div>
-      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
+      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês${(() => { const r = (s.radar || []).find(x => !x.atingido); const p = (n) => n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return r?.meses ? ` · ~${p(r.meses)} no ritmo atual${r.meses_aporte_dobrado ? `, ~${p(r.meses_aporte_dobrado)} com o aporte em dobro` : ''}` : ''; })()} · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
   </section>`;
 }
 
@@ -566,7 +566,13 @@ function plano() {
   const pesoAtual = Object.fromEntries(s.posicoes.map(p => [p.ticker, p.peso]));
   const anos = (m) => (m == null ? '> 60 anos' : m < 24 ? `${m} meses` : `${nf(m / 12, 1)} anos`);
   const proj = s.projecao;
+  const j = s.juros;
+  const cardJuros = j ? `<section class="card juros"><h2>Cenário de juros · Banco Central</h2>
+    <div class="juros-linha"><div><span>Selic hoje</span><b>${nf(j.selic, 2)}%</b><em>${esc(j.data_selic.split('-').reverse().join('/'))}</em></div>
+      ${Object.entries(j.focus || {}).sort().slice(0, 4).map(([a, v]) => `<div><span>Fim de ${esc(a)}</span><b>${nf(v, 2)}%</b><em>Focus</em></div>`).join('')}</div>
+    <p class="faint">A renda fixa do app rende pelo CDI real (≈ Selic − 0,10), com IR de 15%: ${nf(s.totais.taxa_rf_liquida, 2)}% líquido ao ano. Juros altos favorecem RF e FIIs de papel; juros em queda tendem a valorizar FIIs de tijolo e ações pagadoras. Focus de ${esc((j.data_focus || '').split('-').reverse().join('/'))}.</p></section>` : '';
   frame('plano', `<div class="eyebrow">Plano</div><h1>${esc(fase?.nome ?? 'Plano')} · alvo vs. campo</h1>
+    ${cardJuros}
     ${fase ? `<div class="table-wrap"><table><thead><tr><th>Ativo</th><th>Alvo</th><th>Atual</th><th>Desvio</th><th style="width:40%">Distância</th></tr></thead><tbody>
       ${Object.entries(fase.pesos).sort((a, b) => b[1] - a[1]).map(([t, w]) => { const a = pesoAtual[t] ?? 0, d = a - w; return `<tr><td><span class="tk">${esc(t)}</span></td><td class="num">${w}%</td><td class="num">${pct(a)}</td><td class="num ${d < 0 ? 'warn' : 'pos'}">${d > 0 ? '+' : ''}${pct(d)}</td>
       <td><div class="bar" style="margin:0"><i style="width:${Math.min(100, a / w * 100)}%;background:${a >= w ? 'var(--green)' : 'var(--amber)'}"></i></div></td></tr>`; }).join('')}
@@ -581,7 +587,7 @@ function plano() {
       <div class="grid g2">${PILARES.map(([n, o, r]) => `<p style="margin:0 0 10px"><b>${n}</b> <span class="tag">${o}</span><br><span class="faint">${r}</span></p>`).join('')}</div>
       <p class="faint">Baldes: <b>Base Patrimonial</b> (matriz 5x20, nunca vende no prejuízo) · <b>Capital de Risco</b> (${esc((s.baldes?.risco?.tickers || []).join(', ') || '—')}: tese escrita, ${s.matriz?.regras?.risco_aporte_pct ?? 0}% do aporte, teto 5%, revisão a −20%, corte a ${s.matriz?.regras?.risco_stop_duro ?? -80}%, realização de 1/3 a +50%).</p></section>
     <section class="card"><h2>Projeção dos marcos</h2><p class="faint">Aporte mensal de ${brl(s.aporte_mensal ?? 0)} e reinvestimento de 100% dos proventos, a partir do patrimônio atual.</p>
-      <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.</span></th>`).join('')}</tr></thead><tbody>
+      <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${n === 'aporte_dobrado' ? 'aporte em dobro' : n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.${c.aporte ? ` · ${brl(c.aporte, 0)}/mês` : ''}</span></th>`).join('')}</tr></thead><tbody>
       ${proj.marcos.base.map((m, i) => `<tr><td>${brl(m.renda, 0)}</td>${Object.keys(proj.cenarios).map(n => `<td>${anos(proj.marcos[n][i].meses)}</td>`).join('')}</tr>`).join('')}
       </tbody></table></div></section>`);
 }

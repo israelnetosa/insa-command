@@ -6,6 +6,7 @@ import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, token
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
 import { ordemAporte, matrizDe } from './matriz.ts';
+import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
 import { VOZES_MASCULINAS } from './fala.ts';
@@ -69,14 +70,26 @@ async function loadAll(env: Env) {
   return { movements: movs.results as any[], assets: assets.results as any[], quotes: quotes.results as any[], settings: s };
 }
 
+/** Selic e Focus do Banco Central, guardados em settings.juros (renova se tiver mais de 12 h ou se forçado). */
+async function atualizarJuros(env: Env, forcar = false): Promise<Juros | null> {
+  const r = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'juros'`).first<{ valor: string }>();
+  const atual = r ? (JSON.parse(r.valor) as Juros) : null;
+  if (!forcar && !jurosVelho(atual)) return atual;
+  const novo = await buscarJuros();
+  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(novo)).run();
+  return novo;
+}
+
 async function state(env: Env) {
   const d = await loadAll(env);
   const st = buildState({
     movements: d.movements, assets: d.assets, quotes: d.quotes,
     fases: d.settings.fases ?? [], missao: d.settings.missao ?? { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 },
-    aporte_mensal: d.settings.aporte_mensal ?? 0, calendario_estimado: d.settings.calendario_estimado, matriz: d.settings.matriz,
+    aporte_mensal: d.settings.aporte_mensal ?? 0, calendario_estimado: d.settings.calendario_estimado,
+    // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
+    matriz: d.settings.juros?.selic ? { ...(d.settings.matriz ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : d.settings.matriz,
   });
-  return { ...st, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: d.settings.fases ?? [], aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
+  return { ...st, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: d.settings.fases ?? [], aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
 
 async function audit(env: Env, acao: string, dados?: unknown) {
@@ -206,6 +219,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   // ───────── daqui para baixo, só o dono ─────────
   if (desk ? !desk.isUnlocked() : !(await currentSession(req, env))) return json({ erro: 'Sessão do dono necessária.' }, 401);
+
+  if (path === '/api/juros' && (req.method === 'GET' || req.method === 'POST')) {
+    try { return json(await atualizarJuros(env, req.method === 'POST')); }
+    catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
+  }
 
   if (path === '/api/state' && req.method === 'GET') {
     try { return json(await state(env)); }
@@ -625,6 +643,7 @@ export default {
   // Cron: cotações a cada 5 min no pregão; fora dele, uma consulta por hora basta
   async scheduled(event: ScheduledController, env: Env) {
     const agora = new Date(event.scheduledTime);
+    try { await atualizarJuros(env); } catch { /* BCB fora do ar: fica o último cenário guardado */ }
     if (!emPregao(agora) && agora.getUTCMinutes() >= 5) return;
     const t = await env.DB.prepare('SELECT ticker FROM assets WHERE ativo = 1').all<{ ticker: string }>();
     await refreshQuotes(env.DB, [...t.results.map(r => r.ticker), ...Object.keys(INDICES)], env.BRAPI_TOKEN);
