@@ -34,3 +34,15 @@ test('projeção usa o DY real da carteira e o aporte em dobro chega antes', () 
   assert.ok(dobro < base, `${dobro} < ${base}`);
   assert.ok(base > 0 && base < 24);
 });
+
+test('aporte médio real: média por mês desde o primeiro aporte; o configurado é só o piso', async () => {
+  const { aporteMedio } = await import('../src/engine.ts');
+  const r = aporteMedio([
+    { data: '2026-11-04', tipo: 'aporte', valor: 1386.2 },
+    { data: '2026-12-02', tipo: 'aporte', valor: 1000 },
+    { data: '2026-12-15', tipo: 'aporte', valor: 595.37 },
+    { data: '2026-12-16', tipo: 'aporte', valor: 999, anulado: 1 },
+  ], new Date('2026-12-21T12:00:00Z'));
+  assert.equal(r.meses, 2);
+  assert.equal(r.media, 1490.79);
+});

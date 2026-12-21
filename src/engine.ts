@@ -163,9 +163,26 @@ export function faseAtual(patrimonio: number, fases: Fase[]): Fase | undefined {
 }
 
 /** Meses até cada marco de renda mensal, com reinvestimento total. */
+/** Aporte médio real: soma dos aportes (menos retiradas) por mês, do primeiro mês com aporte até o mês atual.
+ *  O aporte mensal das configurações é o MÍNIMO; a projeção usa o que de fato entra, se for maior. */
+export function aporteMedio(movs: { data: string; tipo: string; valor?: number | null; anulado?: number | boolean | null }[], agora = new Date()) {
+  const porMes = new Map<string, number>();
+  for (const m of movs) {
+    if (m.anulado || (m.tipo !== 'aporte' && m.tipo !== 'retirada')) continue;
+    const k = m.data.slice(0, 7); const v = Number(m.valor) || 0;
+    porMes.set(k, (porMes.get(k) ?? 0) + (m.tipo === 'aporte' ? v : -v));
+  }
+  const meses = [...porMes.keys()].sort();
+  if (!meses.length) return { media: 0, meses: 0, por_mes: {} as Record<string, number> };
+  const [a0, m0] = meses[0].split('-').map(Number);
+  const n = Math.max(1, (agora.getUTCFullYear() - a0) * 12 + (agora.getUTCMonth() + 1 - m0) + 1);
+  const total = [...porMes.values()].reduce((s0, v) => s0 + v, 0);
+  return { media: Math.round(total / n * 100) / 100, meses: n, por_mes: Object.fromEntries([...porMes].map(([k, v]) => [k, Math.round(v * 100) / 100])) };
+}
+
 /** Projeção até cada marco de renda: reinvestindo tudo, com o DY real da carteira (não um número fixo).
  *  Inclui o cenário "aporte dobrado" para mostrar o efeito da principal alavanca: quanto entra por mês. */
-export function projecao(patrimonio: number, aporte: number, marcos: number[], dyAtual = 7.1) {
+export function projecao(patrimonio: number, aporte: number, marcos: number[], dyAtual = 7.1, aporteMinimo = 0) {
   const dy = Math.max(4, Math.min(16, dyAtual || 7.1));
   const r1 = (n: number) => Math.round(n * 10) / 10;
   const cenarios: Record<string, { dy: number; valorizacao: number; aporte: number }> = {
@@ -173,6 +190,7 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[], d
     base:            { dy: r1(dy), valorizacao: 2, aporte },
     otimista:        { dy: r1(dy + 1), valorizacao: 4, aporte },
     aporte_dobrado:  { dy: r1(dy), valorizacao: 2, aporte: aporte * 2 },
+    ...(aporteMinimo > 0 && aporteMinimo < aporte ? { aporte_minimo: { dy: r1(dy), valorizacao: 2, aporte: aporteMinimo } } : {}),
   };
   const out: Record<string, { renda: number; meses: number | null }[]> = {};
   for (const [nome, c] of Object.entries(cenarios)) {
@@ -298,13 +316,16 @@ export function buildState(input: {
   };
 
   const dyProj = investido + rf ? rendaTotal * 12 / (investido + rf) * 100 : 0;
-  const proj = projecao(patrimonio, input.aporte_mensal, MZ.marcos, dyProj);
+  const ritmo = aporteMedio(input.movements, input.agora);
+  // projeção pelo que de fato entra por mês; o aporte configurado é o piso
+  const aporteProj = Math.max(input.aporte_mensal || 0, ritmo.media);
+  const proj = projecao(patrimonio, aporteProj, MZ.marcos, dyProj, input.aporte_mensal || 0);
   return {
     gerado_em: agora.toISOString(),
     magic: sensor,
     totais: {
       patrimonio: r2(patrimonio), investido: r2(investido), caixa, renda_fixa: rf, caixa_rf_pct: matriz.caixa_pct,
-      aportes_liquidos: aportes,
+      aportes_liquidos: aportes, aporte_medio: ritmo.media, aporte_minimo: input.aporte_mensal || 0, aporte_projecao: r2(aporteProj), aporte_por_mes: ritmo.por_mes,
       resultado: r2(linhas.reduce((s, l) => s + l.resultado, 0)),
       realizado: r2(linhas.reduce((s, l) => s + l.realizado, 0)),
       resultado_dia: r2(linhas.reduce((s, l) => s + l.var_dia_valor, 0)),

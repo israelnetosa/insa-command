@@ -55,6 +55,7 @@ export function relatorioNucleo(s: any, ordem: any, aporte: number, opts: { rend
   const futuros = radar.filter(r => !r.atingido).slice(0, 2);
   const escala = [
     ...futuros.map(r => `- ${brl(r.marco)}/mês: ${num(r.progresso, 1)}% · faltam ${brl(r.falta)}/mês${r.capital_extra ? ` (~${brl(r.capital_extra)} de patrimônio)` : ''}${r.meses ? ` · ~${prazo(r.meses)} no ritmo atual${r.meses_aporte_dobrado ? ` (com o aporte em dobro: ~${prazo(r.meses_aporte_dobrado)})` : ''}` : ''}.`),
+    tot.aporte_medio ? `- Aporte real: média de ${brl(tot.aporte_medio)}/mês (mínimo ${brl(tot.aporte_minimo)}); os prazos acima usam o ritmo real.` : '',
     s.missao?.patrimonio_alvo ? `- Meta R$ 20 mil/mês (patrimônio ${brl(s.missao.patrimonio_alvo)}): ${num(tot.patrimonio / s.missao.patrimonio_alvo * 100, 2)}% percorrido.` : '',
     prox && opts.rendaExtra ? `- Este aporte encurta o próximo marco em ${brl(opts.rendaExtra)}/mês.` : '',
   ].filter(Boolean);
