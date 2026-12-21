@@ -129,8 +129,10 @@ const REAL = [P('CMIG4', 79, 10.86, 11.08, -0.64), P('BTLG11', 8, 95.39, 98.41, 
   P('TAEE11', 11, 40.31, 39.2), P('NDIV11', 3, 112.45, 115.64, -0.93), P('WEGE3', 5, 51.1, 50.26), P('BITC11', 2, 59.81, 66.91),
   P('EQTL3', 3, 33.31, 37.03), P('BBAS3', 7, 14.11, 20.95), P('RADL3', 7, 13.67, 20.31, -2.57)];
 
+// matriz de referência com todos os blocos em 20/25, para testar o mecanismo independente da alocação vigente
+const MZ20 = { ...MZ, blocos: MZ.blocos.map(b => b.id === 'caixa' ? b : { ...b, alvo: 20, teto: 25 }) };
 test('matriz: blocos, caixa vermelho e blocos acima do teto congelados', () => {
-  const r = retratoMatriz(REAL, 10.1, 0, MZ);
+  const r = retratoMatriz(REAL, 10.1, 0, MZ20);
   const b = Object.fromEntries(r.blocos.map(x => [x.id, x]));
   assert.equal(r.caixa_ok, false);
   assert.equal(b.energia.status, 'congelado'); assert.equal(b.fiis.status, 'congelado');
@@ -179,7 +181,7 @@ test('razão: aplicação e resgate de renda fixa movem o caixa', () => {
 
 test('fila completa: próxima compra primeiro, congelados por último, todos os ativos presentes', async () => {
   const { filaCompleta } = await import('../src/matriz.ts');
-  const m = { ...MZ, congelados: [] };
+  const m = { ...MZ20, congelados: [] };
   const o = ordemAporte(REAL, 10.1, 387.91, 500, m);
   const f = filaCompleta(REAL, 10.1, 387.91, m, o);
   assert.equal(f.length, REAL.length);
@@ -204,13 +206,24 @@ test('renda fixa rende líquido de IR; caixa parado rende zero; total entra no m
   assert.equal(st.missao.falta_marco, 90.75);
 });
 
-test('alvos individuais: MXRF11 e BTLG11 com 10% cada; demais blocos divididos entre os ativos', async () => {
+test('alvos individuais (matriz de 21/12): MXRF11 e BTLG11 com 15% cada; demais blocos divididos entre os ativos', async () => {
   const { alvosIndividuais } = await import('../src/matriz.ts');
   const a = alvosIndividuais(REAL, MZ);
-  assert.equal(a.MXRF11.alvo, 10); assert.equal(a.BTLG11.alvo, 10);
+  assert.equal(a.MXRF11.alvo, 15); assert.equal(a.BTLG11.alvo, 15);     // FIIs 30% = 15% tijolo + 15% papel
   assert.equal(a.ITUB4.alvo, 10); assert.equal(a.BBAS3.alvo, 10);       // bancos: 20% ÷ 2
   assert.equal(a.CMIG4.alvo, 6.67);                                     // energia: 20% ÷ 3
-  assert.equal(a.WEGE3.alvo, 5);                                        // crescimento: 20% ÷ 4
+  assert.equal(a.WEGE3.alvo, 2.5);                                      // crescimento: 10% ÷ 4
+  assert.equal(a.GGRC11, undefined);                                    // lista de espera não tem alvo enquanto não está na carteira
+});
+
+test('lista de espera de FIIs só entra acima de R$ 25 mil (regra de não pulverizar)', () => {
+  const peq = [P('MXRF11', 50, 9, 9), P('BTLG11', 3, 95, 95), P('ITUB4', 30, 40, 40), P('CMIG4', 60, 11, 11), P('WEGE3', 2, 50, 50)];
+  const o = ordemAporte(peq, 0, 1200, 500, MZ, { GGRC11: 8.5 });
+  assert.ok(!o.fila.flatMap(f => f.candidatos.map(c => c.ticker)).includes('GGRC11'));
+  assert.equal(o.compra?.bloco, 'fiis');                                 // FIIs abaixo de 30%: são os primeiros da fila
+  const grande = peq.map(p => ({ ...p, qtd: p.qtd * 20, valor: p.valor * 20 }));
+  const o2 = ordemAporte(grande, 0, 24000, 500, MZ, { GGRC11: 8.5 });
+  assert.ok(o2.fila.flatMap(f => f.candidatos.map(c => c.ticker)).includes('GGRC11'));
 });
 
 test('Zurique: BITC11 é Capital de Risco, fica fora da fila da Base e tem gatilho de corte', async () => {

@@ -2,6 +2,15 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.30 · Mais FIIs, mais renda para reinvestir
+
+- **Matriz revisada (21/12/2026):** FIIs com alvo de **30%** (teto 35%) e Crescimento/ETFs com **10%** (teto 15%). Caixa/RF, Bancos e Energia seguem em 20%.
+- **Alvos individuais:** MXRF11 (papel) e BTLG11 (tijolo) passam a **15% cada**.
+- **Lista de espera de FIIs:** GGRC11, BTHF11 e XPML11, nesta ordem. Só entram quando o patrimônio passar de R$ 25 mil (regra de não pulverizar); aí o bloco se divide entre eles. A tela da Matriz mostra a lista.
+- Crescimento acima do novo teto fica sem aportes até diluir; nada é vendido.
+- O sub-alvo tijolo/papel dos FIIs acompanha o alvo do bloco (metade para cada lado), em vez de 10% fixo.
+- A Ordem de execução explica quando a compra usa centavos que já estavam no caixa da conta.
+
 ## 2.29.1 · Decisão sobre o BITC11
 
 - Tese do Capital de Risco atualizada em 21/12/2026: o dono mantém a posição a −53% (≈2,5% do patrimônio), **sem aportes novos**.
