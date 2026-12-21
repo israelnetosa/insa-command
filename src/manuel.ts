@@ -477,9 +477,11 @@ const claudeSemCredito = new Map<string, number>();
 export async function conversar(opts: {
   texto: string; historico: Turno[]; tk: Toolkit; cfg: IAConfig;
   chaves: { anthropic?: string; gemini?: string }; estrategia?: any; regras?: string[]; lentes?: any[]; fetch?: Fetch; agora?: Date;
+  /** Notas do cofre Obsidian relevantes à pergunta (bloco pronto). */
+  cerebro?: string;
 }): Promise<Resultado> {
   const f = opts.fetch ?? fetch;
-  const sys = sistema(await dossie(opts.tk, { estrategia: opts.estrategia, regras: opts.regras, lentes: opts.lentes, agora: opts.agora }));
+  const sys = sistema(await dossie(opts.tk, { estrategia: opts.estrategia, regras: opts.regras, lentes: opts.lentes, agora: opts.agora })) + (opts.cerebro ?? '');
   const uso = { entrada: 0, saida: 0 };
   const ev: Evento[] = [], propostas: number[] = [], fontes: Resultado['fontes'] = [];
   const economico = opts.cfg.economico !== false;

@@ -2,6 +2,7 @@
 import { ophanim, ligarOphanim } from './ophanim.js';
 import { paraFala, tomDaFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp, masterizar, vozGuardada, guardarVoz } from './voz.js';
+import { sincronizarCerebro, escolherCofre, iniciarCerebro, temCofreNoAparelho } from './cerebro.js';
 import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
 import { agentesQG, avatarQG } from './qg.js';
@@ -103,6 +104,7 @@ function pinGate(sess) {
 // Sequência de inicialização: o único momento orquestrado do app (some com "reduzir movimento")
 async function boot() {
   const carga = load().catch(() => {});
+  carga.then(() => { if (S) iniciarCerebro(); });   // app do PC: mantém o cofre Obsidian e o índice em dia
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { await carga; return; }
   const el = document.createElement('div'); el.className = 'boot'; el.innerHTML = '<pre aria-live="polite"></pre>'; document.body.appendChild(el);
   const pre = el.firstChild, linhas = ['Identidade do dono confirmada', 'Livro-razão carregado e conferido', 'Canal de mercado B3 conectado', 'M.A.N.U.E.L. em prontidão'];
@@ -685,6 +687,9 @@ function ajustes() {
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-saudacao" style="width:auto;min-height:0" ${pref('saudacao') ? 'checked' : ''}> Cumprimento com o relatório do dia (1 vez por dia, ao abrir)</label>
           <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pf-escuta" style="width:auto;min-height:0" ${pref('escuta', false) ? 'checked' : ''}> Atender ao "Hey Manuel" com o app aberto (escuta no próprio aparelho; baixa ~31 MB na primeira vez)</label>
           <div class="actions"><button class="btn ghost" id="cfgsave">Salvar configuração</button><button class="btn ghost" id="voztest">Testar voz</button><button class="btn ghost" id="saudtest">Cumprimento agora</button></div></details></div>
+      <div class="card" id="cerebro-card"><h2>Cérebro · Obsidian</h2><p class="muted">O Manuel lê as notas do seu cofre (teses, estudos, regras) para responder, escreve o diário do dia em <b>INSA Command/Diário</b> e usa esse diário como memória de longo prazo. O cofre fica no seu PC; a nuvem guarda só um índice das notas, só para o Manuel.</p>
+        <p id="cerebro-st" class="faint">Carregando…</p>
+        <div class="actions">${temCofreNoAparelho() ? '<button class="btn ghost" id="cerebro-pasta">Escolher pasta do cofre</button><button class="btn ghost" id="cerebro-sync">Sincronizar agora</button>' : ''}</div></div>
       <div class="card"><h2>Backup</h2><p class="muted">${DESK ? 'Seus dados ficam só neste computador. Faça cópias regulares.' : 'Exporta todo o razão, ativos e configuração em JSON.'}</p><div class="actions"><button class="btn ghost" id="exp">Exportar JSON</button>${DESK ? '<button class="btn ghost" id="dbbak">Copiar banco completo</button><button class="btn ghost" id="dbdir">Abrir pasta de dados</button>' : ''}</div></div>
       ${DESK ? `<div class="card"><h2>Nuvem e celular</h2><p class="muted">Envia a sua carteira para a sua nuvem (Cloudflare) e passa a usar os mesmos dados no PC e no celular. Os dados locais ficam guardados como cópia.</p>
           <form id="nuvemf"><label>Endereço da nuvem<input name="url" type="url" placeholder="https://insa-command.SEU-NOME.workers.dev" required></label>
@@ -778,6 +783,31 @@ function ajustes() {
     vozap.innerHTML = '<option value="">automática (masculina, se houver)</option>' + vs.map(v => `<option value="${esc(v.name)}" ${v.name === sel ? 'selected' : ''}>${esc(v.name)}</option>`).join(''); };
   listarVozes(); if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = listarVozes;
   vozap?.addEventListener('change', () => { try { localStorage.setItem('insa.voz.aparelho', vozap.value); } catch {} });
+  const cerebroStatus = async (extra = '') => {
+    const el = document.getElementById('cerebro-st'); if (!el) return;
+    try {
+      const st = await api('/api/cerebro/status');
+      const local = temCofreNoAparelho() ? await (window.insaShell?.cerebro ?? window.insaDesktop?.cerebro).status().catch(() => null) : null;
+      const quando = st.ultima_sync ? new Date(st.ultima_sync).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca';
+      el.innerHTML = (temCofreNoAparelho()
+        ? (local?.pasta ? `Cofre: <b>${esc(local.pasta)}</b>${local.obsidian ? '' : ' <span class="tag espera">sem pasta .obsidian: confira se é o cofre certo</span>'}<br>` : 'Nenhum cofre escolhido neste PC.<br>')
+        : 'O cofre é lido pelo app do PC; aqui o Manuel usa o índice enviado por ele.<br>')
+        + `${st.notas} notas no índice · última sincronização: ${quando}${st.pendentes ? ` · ${st.pendentes} anotações esperando o PC` : ''}${extra ? '<br>' + extra : ''}`;
+    } catch (e) { el.textContent = 'Cérebro indisponível: ' + e.message; }
+  };
+  cerebroStatus();
+  document.getElementById('cerebro-pasta')?.addEventListener('click', async () => {
+    const r = await escolherCofre().catch(e => (toast(e.message), null)); if (!r) return;
+    await cerebroStatus('Sincronizando o cofre inteiro…');
+    const s2 = await sincronizarCerebro({ completo: true }).catch(e => ({ erro: e.message }));
+    cerebroStatus(s2?.erro ? 'Falhou: ' + esc(s2.erro) : `Pronto: ${s2.enviadas} notas enviadas${s2.limite ? ' (limite de 4.000 notas atingido)' : ''}.`);
+  });
+  document.getElementById('cerebro-sync')?.addEventListener('click', async (ev) => {
+    ev.target.disabled = true;
+    const s2 = await sincronizarCerebro().catch(e => ({ erro: e.message }));
+    ev.target.disabled = false;
+    cerebroStatus(s2?.erro ? 'Falhou: ' + esc(s2.erro) : s2?.semCofre ? 'Escolha a pasta do cofre primeiro.' : `Pronto: ${s2.enviadas} notas atualizadas, ${s2.escritas} anotações gravadas no diário, ${s2.removidas} removidas.`);
+  });
   document.getElementById('voztest')?.addEventListener('click', async () => {
     const cf = document.getElementById('cfgf');
     if (!CONV) { try { CONV = await api('/api/manuel/conversa'); } catch {} }
@@ -1020,6 +1050,7 @@ function bolha(m) {
     ${(meta.ferramentas || []).length ? `<div class="ferr">${meta.ferramentas.map(e => `<span class="tag ${e.ok ? '' : 'espera'}">${esc(e.ferramenta.replace(/_/g, ' '))}${e.resumo ? ' · ' + esc(e.resumo) : ''}</span>`).join('')}</div>` : ''}
     ${corpoResposta(m.texto)}
     ${props.map(cartaoProposta).join('')}
+    ${(meta.notas || []).length ? `<div class="fontes"><span class="faint">Do cérebro:</span> ${meta.notas.map(n => `<span class="tag" title="${esc(n.caminho)}">[[${esc(n.titulo)}]]</span>`).join(' ')}</div>` : ''}
     ${(meta.fontes || []).length ? `<div class="fontes"><span class="faint">Fontes:</span> ${meta.fontes.map(f => `<a href="${esc(f.url)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}</a>`).join(' · ')}</div>` : ''}
     <div class="rodape faint">${meta.local ? '<span class="tag ataque">motor local</span> ' : ''}${esc(meta.local ? '' : meta.provedor || '')}${meta.local ? '' : meta.modelo ? ' · ' + esc(meta.modelo) : ''}${tok ? ' · ' + tok : ''}
       <button class="linkbtn ouvir" data-falar="${(FALAS.set(++FALA_SEQ, m.texto), FALA_SEQ)}" title="Ouvir">🔊 ouvir</button></div>

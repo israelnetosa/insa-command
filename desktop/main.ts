@@ -10,12 +10,16 @@ import { existsSync, readFileSync } from 'node:fs';
 import worker from '../src/index';
 import { LocalD1 } from './d1';
 import { createLock } from './lock';
+import { lerCofre, escreverCofre } from './cerebro';
+import { cabecalhoDiario } from '../src/cerebro';
 import { refreshQuotes } from '../src/market';
 import migration0001 from '../migrations/0001_init.sql';
 import migration0002 from '../migrations/0002_live.sql';
 import migration0003 from '../migrations/0003_manuel.sql';
 import migration0004 from '../migrations/0004_dispositivos.sql';
 import migration0005 from '../migrations/0005_ia_cache.sql';
+import migration0006 from '../migrations/0006_renda_fixa.sql';
+import migration0007 from '../migrations/0007_cerebro.sql';
 
 // o M.A.N.U.E.L. pode cumprimentar com voz ao abrir, sem esperar um clique
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -212,6 +216,32 @@ function wireIpc(lock: ReturnType<typeof createLock>) {
     setTimeout(() => { win?.destroy(); NUVEM = url; createWindow(); }, 1500);
     return { ok: true, mensagem };
   });
+  // ───────── cérebro: cofre Obsidian (só a página do dono pede; só .md dentro da pasta escolhida) ─────────
+  const daPagina = (e: Electron.IpcMainInvokeEvent) => {
+    const o = (() => { try { return new URL(e.senderFrame?.url ?? '').origin; } catch { return ''; } })();
+    if (o !== (NUVEM ?? ORIGIN)) throw new Error('Origem não autorizada.');
+  };
+  const lerCofreSalvo = async () => {
+    const r = await db.prepare(`SELECT valor FROM settings WHERE chave = 'obsidian_cofre'`).first<{ valor: string }>().catch(() => null);
+    return r ? (JSON.parse(r.valor).pasta as string) : null;
+  };
+  ipcMain.handle('insa:cerebro:status', async (e) => { daPagina(e); const pasta = await lerCofreSalvo(); return { pasta, existe: !!pasta && existsSync(pasta), obsidian: !!pasta && existsSync(join(pasta, '.obsidian')) }; });
+  ipcMain.handle('insa:cerebro:escolher', async (e) => {
+    daPagina(e);
+    const r = await dialog.showOpenDialog(win!, { title: 'Escolha a pasta do seu cofre Obsidian', properties: ['openDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return null;
+    const pasta = r.filePaths[0];
+    await db.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('obsidian_cofre', ?)`).bind(JSON.stringify({ pasta })).run();
+    return { pasta, obsidian: existsSync(join(pasta, '.obsidian')) };
+  });
+  ipcMain.handle('insa:cerebro:ler', async (e, desde: number) => { daPagina(e); const p = await lerCofreSalvo(); if (!p) return null; return lerCofre(p, Number(desde) || 0); });
+  ipcMain.handle('insa:cerebro:escrever', async (e, itens: any[]) => {
+    daPagina(e); const p = await lerCofreSalvo(); if (!p) return [];
+    return escreverCofre(p, Array.isArray(itens) ? itens.slice(0, 200) : [], (rel) => {
+      const dia = rel.match(/Diário\/(\d{4}-\d{2}-\d{2})\.md$/)?.[1];
+      return dia ? cabecalhoDiario(dia) : '';
+    });
+  });
   ipcMain.handle('insa:nuvem:sair', async () => {
     await db.prepare(`DELETE FROM settings WHERE chave = 'nuvem'`).run();
     if (NUVEM) await session.defaultSession.cookies.remove(NUVEM, SESSAO_COOKIE).catch(() => {});
@@ -321,7 +351,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   await mkdir(dataDir(), { recursive: true });
   db = new LocalD1(join(dataDir(), 'insa.sqlite'));
-  db.migrate([migration0001, migration0002, migration0003, migration0004, migration0005]);
+  db.migrate([migration0001, migration0002, migration0003, migration0004, migration0005, migration0006, migration0007]);
   loadSecrets();
   const lock = buildEnv();
   wireIpc(lock);
