@@ -29,10 +29,11 @@ export function lerFocus(linhas: { Data: string; DataReferencia: string; Mediana
 // a API do BCB recusa pedidos sem cabeçalhos de navegador (403 vindo de servidores)
 const CAB = { 'User-Agent': 'Mozilla/5.0 (compatible; INSA-Command/2; +https://insa-command.insa-army.workers.dev)', Accept: 'application/json' };
 
+let ULTIMO_BRAPI = 0;
 /** brapi (já usada para cotações): Selic vigente. Resposta: { 'prime-rate': [{ value: '13.75', date: 'dd/mm/aaaa' }] } */
 async function selicBrapi(f: typeof fetch, token?: string) {
   const r = await f(`https://brapi.dev/api/v2/prime-rate?country=brazil&sortBy=date&sortOrder=desc${token ? `&token=${encodeURIComponent(token)}` : ''}`, { headers: CAB }).catch(() => null);
-  if (!r?.ok) return null;
+  if (!r?.ok) { ULTIMO_BRAPI = r?.status ?? 0; return null; }
   const j: any = await r.json().catch(() => null);
   const l = (j?.['prime-rate'] ?? j?.primeRate ?? [])[0];
   const v = Number(String(l?.value ?? '').replace(',', '.'));
@@ -54,7 +55,7 @@ export async function buscarJuros(f: typeof fetch = fetch, brapiToken?: string):
   if (!(selic > 0)) { const b = await selicBrapi(f, brapiToken); if (b) { selic = b.selic; dataSelic = b.data; } }
   // reserva: sem a série da Selic, usa a mediana do Focus para o ano corrente (no fim do ano, é a taxa vigente)
   if (!(selic > 0)) { const ano = String(new Date().getUTCFullYear()); if (focus[ano] > 0) { selic = focus[ano]; dataSelic = dataFocus ?? ''; } }
-  if (!(selic > 0)) throw new Error(`Banco Central indisponível (SGS ${rs?.status ?? 'sem resposta'}, Focus ${rf?.status ?? 'sem resposta'})`);
+  if (!(selic > 0)) throw new Error(`Banco Central indisponível (SGS ${rs?.status ?? 'sem resposta'}, Focus ${rf?.status ?? 'sem resposta'}, brapi ${ULTIMO_BRAPI || 'sem resposta'})`);
   return { selic, data_selic: dataSelic, focus, data_focus: dataFocus, atualizado_em: Date.now() };
 }
 
