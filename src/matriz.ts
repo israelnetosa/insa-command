@@ -36,10 +36,12 @@ export const MATRIZ_PADRAO: Matriz = {
     { id: 'caixa', nome: 'Caixa / Renda Fixa', alvo: 20, teto: 25, minimo: 15, tickers: [] },
     { id: 'bancos', nome: 'Bancos', alvo: 20, teto: 25, tickers: ['ITUB4', 'BBAS3'] },
     { id: 'energia', nome: 'Energia Elétrica', alvo: 20, teto: 25, tickers: ['CMIG4', 'TAEE11', 'EQTL3'] },
-    { id: 'fiis', nome: 'FIIs', alvo: 20, teto: 25, tickers: ['BTLG11', 'MXRF11'] },
-    { id: 'crescimento', nome: 'Crescimento / ETFs', alvo: 20, teto: 25, tickers: ['WEGE3', 'NDIV11', 'RADL3', 'BITC11'] },
+    // 21/12/2026 · FIIs 30% (renda mensal para reinvestir) e Crescimento 10%. Os FIIs depois de MXRF11 e BTLG11 são a
+    // lista de espera: só entram com patrimônio acima de pulverizacao_ate (regra de não pulverizar), nesta ordem.
+    { id: 'fiis', nome: 'FIIs', alvo: 30, teto: 35, tickers: ['BTLG11', 'MXRF11', 'GGRC11', 'BTHF11', 'XPML11'] },
+    { id: 'crescimento', nome: 'Crescimento / ETFs', alvo: 10, teto: 15, tickers: ['WEGE3', 'NDIV11', 'RADL3', 'BITC11'] },
   ],
-  fii_tijolo: ['BTLG11'], fii_papel: ['MXRF11'],
+  fii_tijolo: ['BTLG11', 'GGRC11', 'XPML11'], fii_papel: ['MXRF11', 'BTHF11'],
   trava_caixa_aporte: 50, anti_fomo_var: 2, pulverizacao_ate: 25000,
   congelados: [],   // descongelados em 26/11/2026: BBAS3 e BITC11 voltam à fila dos seus blocos
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
@@ -153,7 +155,8 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
     if (pulverizacao) tks = tks.filter(t => naCarteira.has(t));
     if (b.id === 'fiis') {   // 10% tijolo + 10% papel: o sub-bloco mais atrasado na frente
       const pt = antes.fii_sub?.tijolo ?? 0, pp = antes.fii_sub?.papel ?? 0;
-      const frente = (10 - pt) >= (10 - pp) ? m.fii_tijolo : m.fii_papel;
+      const meia = def.alvo / 2;
+      const frente = (meia - pt) >= (meia - pp) ? m.fii_tijolo : m.fii_papel;
       tks.sort((a, z) => Number(frente.includes(z)) - Number(frente.includes(a)));
     }
     const candidatos = tks.map(t => {
@@ -231,12 +234,13 @@ export interface LugarFila {
 export function filaCompleta(pos: PosicaoM[], caixa: number, rf: number, m: Matriz, ordem: Ordem | null, precos: Record<string, number> = {}): LugarFila[] {
   const ret = retratoMatriz(pos, caixa, rf, m);
   const nome = (b: BlocoId) => m.blocos.find(x => x.id === b)?.nome ?? b;
+  const fiiMeia = (m.blocos.find(x => x.id === 'fiis')?.alvo ?? 20) / 2;
   const intra = (b: BlocoStatus) => {
     const lista = pos.filter(p => p.qtd > 0 && blocoDe(p.ticker, m, p) === b.id).map(p => {
       const preco = precos[p.ticker] ?? p.preco;
       return { p, desconto: p.preco_medio ? (preco / p.preco_medio - 1) * 100 : 0, fomo: (p.var_dia ?? 0) > m.anti_fomo_var };
     });
-    const frente = b.id === 'fiis' ? (((10 - (ret.fii_sub?.tijolo ?? 0)) >= (10 - (ret.fii_sub?.papel ?? 0))) ? m.fii_tijolo : m.fii_papel) : [];
+    const frente = b.id === 'fiis' ? (((fiiMeia - (ret.fii_sub?.tijolo ?? 0)) >= (fiiMeia - (ret.fii_sub?.papel ?? 0))) ? m.fii_tijolo : m.fii_papel) : [];
     return lista.sort((a, z) => Number(a.fomo) - Number(z.fomo) || Number(frente.includes(z.p.ticker)) - Number(frente.includes(a.p.ticker))
       || Number(z.desconto < 0) - Number(a.desconto < 0) || a.desconto - z.desconto || (a.p.var_dia ?? 0) - (z.p.var_dia ?? 0));
   };

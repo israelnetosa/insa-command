@@ -192,7 +192,7 @@ function tick() {
 setInterval(tick, 1000);
 
 // ───────── cockpit ─────────
-/* Matriz 5x20: peso de cada bloco contra alvo (20%) e teto (25%) */
+/* Matriz: peso de cada bloco contra o alvo e o teto do próprio bloco */
 function cardMatriz(s) {
   const mz = s.matriz; if (!mz) return '';
   const rot = { congelado: 'CONGELADO', abaixo: 'abaixo do alvo', no_alvo: 'até o teto', verde: 'VERDE', vermelho: 'VERMELHO' };
@@ -206,7 +206,7 @@ function cardMatriz(s) {
         <i class="mz-alvo" style="left:${b.alvo / escala * 100}%"></i><i class="mz-teto" style="left:${b.teto / escala * 100}%"></i></div>
       <div class="mz-num"><b>${nf(b.peso)}%</b><small>${rot[b.status] || ''}</small></div></div>`).join('')}
     ${s.baldes ? `<p class="mz-baldes"><b>Base Patrimonial</b> ${nf(s.baldes.base.peso)}% · <b>Capital de Risco</b> ${nf(s.baldes.risco.peso)}% <span class="faint">(teto ${s.baldes.risco.teto}% · ${esc(s.baldes.risco.tickers.join(', ') || '—')} · corte −20% / realização +50%)</span></p>` : ''}
-    <p class="faint">Linha clara = alvo 20% · linha vermelha = teto 25%${s.matriz.caixa_ok ? '' : ' · tracejada = mínimo de caixa 15%'}.${mz.fii_sub ? ` FIIs: tijolo ${nf(mz.fii_sub.tijolo)}% / papel ${nf(mz.fii_sub.papel)}% (alvo 10% + 10%).` : ''}</p>
+    <p class="faint">Linha clara = alvo do bloco · linha vermelha = teto${s.matriz.caixa_ok ? '' : ' · tracejada = mínimo de caixa 15%'}.${mz.fii_sub ? (() => { const a = mz.blocos.find(b => b.id === 'fiis')?.alvo || 20; return ` FIIs: tijolo ${nf(mz.fii_sub.tijolo)}% / papel ${nf(mz.fii_sub.papel)}% (alvo ${nf(a / 2, 0)}% + ${nf(a / 2, 0)}%).`; })() : ''}${(() => { const esp = (mz.regras?.blocos?.find(b => b.id === 'fiis')?.tickers || []).filter(t => !(s.posicoes || []).some(p => p.ticker === t && p.qtd > 0)); return esp.length ? ` Na espera (entram acima de ${brl(mz.regras.pulverizacao_ate, 0)} de patrimônio): ${esc(esp.join(' · '))}.` : ''; })()}</p>
   </div></section>`;
 }
 function cardOrdem(s) {
@@ -228,6 +228,7 @@ function cardOrdem(s) {
   return `<div class="card"><div class="eyebrow">Ordem de execução · aporte de ${brl(ap)}</div>
     ${linhas ? `<div class="ord-lista">${linhas}</div>` : `<p class="muted">Sem destino: defina o aporte mensal nos Ajustes.</p>`}
     ${just ? `<p class="faint ord-just">${esc(just)}.</p>` : ''}
+    ${(() => { const extra = Math.round(((o.renda_fixa || 0) + (o.compra?.valor || 0) - ap) * 100) / 100; return extra > 0.004 ? `<p class="faint ord-just">Inclui ${brl(extra)} que já estavam no caixa da conta.</p>` : ''; })()}
     ${botoes ? `<div class="actions">${botoes}</div>` : ''}
   </div>`;
 }
