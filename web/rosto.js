@@ -214,6 +214,7 @@ export function abrirRosto({ estado = {}, aoFechar, aoMicrofone, aoToque, aoTecl
   let actx = null, analis = null, buf = null;
   const ligarAnalisador = (audio) => {
     try {
+      if (audio._insaAnalis) { analis = audio._insaAnalis; buf = new Uint8Array(analis.fftSize); return true; }   // já masterizado: usa o analisador da cadeia
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state !== 'running') return false;
       if (audio._insaFonte) return true;

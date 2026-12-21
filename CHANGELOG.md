@@ -2,6 +2,13 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.34.0 — A voz do Manuel, mentor
+- Direção de voz nova: barítono maduro, mentor que já viveu muitos ciclos, português do Brasil (sotaque paulistano neutro), pausa antes da conclusão, ênfase no número que importa.
+- Emoção pelo conteúdo: alerta (firme, protetor), conquista (orgulho contido), ensino (paciente) e briefing (seguro). Uma emoção só por fala, todas as partes soam como a mesma pessoa.
+- Pronúncia: códigos da B3 soletrados à brasileira (BTLG11 → "bê tê éle gê 11"), datas por extenso, "a.a." → "ao ano".
+- Estúdio no aparelho: corte de graves sujos, corpo, menos "caixa", presença, ar, compressão, sala discreta e limitador.
+- A voz começa mais rápido (primeira frase curta) e falas repetidas voltam na hora (cache persistente no aparelho).
+
 ## 2.33.2 — Selic automática pela brapi (BRAPI_TOKEN ativo); a atualização automática mantém o último Focus registrado
 
 ## 2.33 · Núcleo por bloco

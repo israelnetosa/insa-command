@@ -1,7 +1,7 @@
 // INSA Command · interface (PWA). Sem frameworks, sem rastreadores.
 import { ophanim, ligarOphanim } from './ophanim.js';
-import { paraFala, VOZES_MASCULINAS } from '../src/fala.ts';
-import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp } from './voz.js';
+import { paraFala, tomDaFala, VOZES_MASCULINAS } from '../src/fala.ts';
+import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp, masterizar, vozGuardada, guardarVoz } from './voz.js';
 import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
 import { agentesQG, avatarQG } from './qg.js';
@@ -782,7 +782,7 @@ function ajustes() {
     const cf = document.getElementById('cfgf');
     if (!CONV) { try { CONV = await api('/api/manuel/conversa'); } catch {} }
     if (CONV) CONV.config = { ...CONV.config, voz_motor: cf.voz_motor.value, voz_nome: cf.voz_nome.value };
-    falar(`Patrimônio em ${brl(S?.totais?.patrimonio ?? 0)}, renda estimada de ${brl(S?.totais?.renda_mes_estimada ?? 0)}/mês. Os dividendos seguem trabalhando, mesmo quando o Senhor dorme.`);
+    falar(`Patrimônio em ${brl(S?.totais?.patrimonio ?? 0)}, renda estimada de ${brl(S?.totais?.renda_mes_estimada ?? 0)}/mês. Lembre: disciplina vence pressa. Os dividendos seguem trabalhando, mesmo quando o Senhor dorme.`);
   });
   api('/api/audit').then(rows => { document.getElementById('aud').innerHTML = rows.slice(0, 30).map(r => `${esc(r.em)} · ${esc(r.acao)}`).join('<br>') || 'vazia'; }).catch(() => {});
 }
@@ -1047,10 +1047,12 @@ function falar(texto, botao, { tela = false } = {}) {
   const partes = partesDeFala(ouvir).map(p => ({ legivel: p, limpo: paraFala(p) })).filter(p => p.limpo);
   const LEG = (p) => ({ legivel: p.legivel, mede: (c) => paraFala(c).length });
   if (cfg.voz_motor === 'gemini' && CONV?.chaves?.gemini) {
+    const tom = tomDaFala(ouvir);   // uma emoção só para a fala inteira: todas as partes soam como a mesma pessoa
     const pedir = (p) => {
-      const chave = (cfg.voz_nome || '') + '|' + p.limpo;
-      const pronto = AUDIO_CACHE.get(chave) ?? fetch('/api/manuel/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: p.limpo, voz: cfg.voz_nome }) })
+      const chave = 'v2|' + (cfg.voz_nome || '') + '|' + tom + '|' + p.limpo;
+      const pronto = AUDIO_CACHE.get(chave) ?? vozGuardada(chave).then(g => g ?? fetch('/api/manuel/voz', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto: p.limpo, voz: cfg.voz_nome, tom }) })
         .then(r => r.ok ? r.blob() : r.json().then(j => Promise.reject(new Error(j.erro))))
+        .then(b => { guardarVoz(chave, b); return b; }))
         .then(b => URL.createObjectURL(b));
       if (AUDIO_CACHE.size > 30) AUDIO_CACHE.delete(AUDIO_CACHE.keys().next().value);
       AUDIO_CACHE.set(chave, pronto); pronto.catch(() => AUDIO_CACHE.delete(chave));
@@ -1064,6 +1066,7 @@ function falar(texto, botao, { tela = false } = {}) {
         restaurarBotao();
         if (minhaGeracao !== FALA_GERACAO) return;
         AUDIO = new Audio(u);
+        masterizar(AUDIO);                 // cadeia de estúdio: corpo, presença e sala
         AUDIO.onended = () => tocar(k + 1);
         rostoAberto()?.falar(p.limpo, { audio: AUDIO, ...LEG(p) });
         const audio = AUDIO;
@@ -1093,8 +1096,9 @@ function partesDeFala(t) {
     while (f.length > 450) { const k = f.lastIndexOf(' ', 450); pedacos.push(f.slice(0, k > 0 ? k : 450)); f = f.slice(k > 0 ? k + 1 : 450); }
     if (f) pedacos.push(f);
   }
+  // a primeira parte é curta (uma ou duas frases): a voz começa rápido e o resto chega enquanto ele fala
   const out = []; let atual = '';
-  for (const f of pedacos) { if ((atual + ' ' + f).length > 450 && atual) { out.push(atual.trim()); atual = f; } else atual = (atual + ' ' + f).trim(); }
+  for (const f of pedacos) { const lim = out.length ? 450 : 200; if ((atual + ' ' + f).length > lim && atual) { out.push(atual.trim()); atual = f; } else atual = (atual + ' ' + f).trim(); }
   if (atual.trim()) out.push(atual.trim());
   return out;
 }
