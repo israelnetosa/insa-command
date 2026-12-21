@@ -75,7 +75,10 @@ async function atualizarJuros(env: Env, forcar = false): Promise<Juros | null> {
   const r = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'juros'`).first<{ valor: string }>();
   const atual = r ? (JSON.parse(r.valor) as Juros) : null;
   if (!forcar && !jurosVelho(atual)) return atual;
-  const novo = await buscarJuros(fetch, env.BRAPI_TOKEN);
+  const lido = await buscarJuros(fetch, env.BRAPI_TOKEN);
+  // a brapi traz só a Selic; se o Focus não veio, mantém o último Focus conhecido (registrado do boletim do BC)
+  const semFocus = !lido.focus || Object.keys(lido.focus).length === 0;
+  const novo: Juros = semFocus && atual?.focus && Object.keys(atual.focus).length ? { ...lido, focus: atual.focus, data_focus: atual.data_focus } : lido;
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(novo)).run();
   return novo;
 }
