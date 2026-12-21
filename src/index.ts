@@ -221,6 +221,14 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (desk ? !desk.isUnlocked() : !(await currentSession(req, env))) return json({ erro: 'Sessão do dono necessária.' }, 401);
 
   if (path === '/api/juros' && (req.method === 'GET' || req.method === 'POST')) {
+    // POST com { selic, focus, data_selic, data_focus }: registro manual a partir de fonte oficial (quando o BCB recusa o servidor)
+    const corpo: any = req.method === 'POST' ? await req.json().catch(() => null) : null;
+    if (corpo?.selic > 0 && corpo.selic < 50) {
+      const manual: Juros = { selic: Number(corpo.selic), data_selic: String(corpo.data_selic ?? ''), focus: corpo.focus ?? {}, data_focus: corpo.data_focus ?? null, atualizado_em: Date.now() };
+      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(manual)).run();
+      await audit(env, 'juros_manual', manual);
+      return json(manual);
+    }
     try { return json(await atualizarJuros(env, req.method === 'POST')); }
     catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
   }
