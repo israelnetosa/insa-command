@@ -212,7 +212,8 @@ test('alvos individuais (matriz de 21/12): MXRF11 e BTLG11 com 15% cada; demais 
   assert.equal(a.MXRF11.alvo, 15); assert.equal(a.BTLG11.alvo, 15);     // FIIs 30% = 15% tijolo + 15% papel
   assert.equal(a.ITUB4.alvo, 10); assert.equal(a.BBAS3.alvo, 10);       // bancos: 20% ÷ 2
   assert.equal(a.CMIG4.alvo, 6.67);                                     // energia: 20% ÷ 3
-  assert.equal(a.WEGE3.alvo, 2.5);                                      // crescimento: 10% ÷ 4
+  assert.equal(a.WEGE3.alvo, 3.33);                                     // crescimento: 10% ÷ 3 (BITC11 é capital de risco, fora do alvo da Base)
+  assert.equal(a.BITC11, undefined);
   assert.equal(a.GGRC11, undefined);                                    // lista de espera não tem alvo enquanto não está na carteira
 });
 

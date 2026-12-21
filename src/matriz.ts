@@ -301,7 +301,7 @@ export function rendaMensalRF(saldoRf: number, m: Matriz): number {
 export function alvosIndividuais(pos: PosicaoM[], m: Matriz, patrimonio = Infinity): Record<string, { alvo: number; bloco: BlocoId }> {
   const out: Record<string, { alvo: number; bloco: BlocoId }> = {};
   const fora = foraDoNucleo(pos, m, patrimonio);   // fora do núcleo não tem alvo: fica como está
-  const vivos = pos.filter(p => p.qtd > 0 && !fora.has(p.ticker));
+  const vivos = pos.filter(p => p.qtd > 0 && !fora.has(p.ticker) && !m.capital_risco.includes(p.ticker));   // capital de risco tem teto próprio, não divide o alvo da Base
   for (const b of m.blocos) {
     if (b.id === 'caixa') continue;
     const membros = vivos.filter(p => blocoDe(p.ticker, m, p) === b.id).map(p => p.ticker);
