@@ -14,6 +14,7 @@ export interface Matriz {
   trava_caixa_aporte: number;                   // % do aporte que vai para RF quando o caixa está abaixo do mínimo
   anti_fomo_var: number;                        // alta do dia (%) que tira o ativo da frente da fila
   pulverizacao_ate: number;                     // R$: abaixo disto, nenhum ticker novo e no máximo 2 destinos
+  nucleo_por_bloco: number;                     // abaixo de pulverizacao_ate, só os N de maior renda de cada bloco recebem aporte (0 = desligado)
   congelados: string[];                         // ativos individuais sem aporte (sem venda)
   marcos: number[]; meta_mensal: number; dy_alvo: number;
   taxa_rf_anual: number;   // CDI/Selic bruta (% a.a.) para estimar o rendimento da renda fixa
@@ -43,6 +44,7 @@ export const MATRIZ_PADRAO: Matriz = {
   ],
   fii_tijolo: ['BTLG11', 'GGRC11', 'XPML11'], fii_papel: ['MXRF11', 'BTHF11'],
   trava_caixa_aporte: 50, anti_fomo_var: 2, pulverizacao_ate: 25000,
+  nucleo_por_bloco: 2,   // 21/12/2026: concentrar os aportes nos 2 melhores de cada bloco até R$ 25 mil (migalhas não compõem)
   congelados: [],   // descongelados em 26/11/2026: BBAS3 e BITC11 voltam à fila dos seus blocos
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
   taxa_rf_anual: 13.75, ir_rf: 15,
@@ -73,13 +75,27 @@ export function blocoDe(ticker: string, m: Matriz, info?: { tipo?: string | null
   return 'crescimento';
 }
 
-export interface PosicaoM { ticker: string; valor: number; preco: number; preco_medio: number; var_dia: number | null; tipo?: string | null; setor?: string | null; qtd: number; zona?: string | null }
+export interface PosicaoM { ticker: string; valor: number; preco: number; preco_medio: number; var_dia: number | null; tipo?: string | null; setor?: string | null; qtd: number; zona?: string | null; renda_mes?: number | null }
 
 export interface BlocoStatus {
   id: BlocoId; nome: string; valor: number; peso: number; alvo: number; teto: number; minimo?: number;
   distancia_pp: number;                       // alvo − peso (positivo = abaixo do alvo)
   status: 'congelado' | 'abaixo' | 'no_alvo' | 'vermelho' | 'verde';
   tickers: string[];
+}
+
+/** Núcleo por bloco: com patrimônio abaixo de pulverizacao_ate, só os N ativos de maior renda (DY corrente;
+ *  empate pelo maior valor) de cada bloco recebem aporte. Os demais ficam como estão: sem aporte e sem venda. */
+export function foraDoNucleo(pos: PosicaoM[], m: Matriz, patrimonio: number): Set<string> {
+  const fora = new Set<string>();
+  if (!m.nucleo_por_bloco || patrimonio >= m.pulverizacao_ate) return fora;
+  for (const b of m.blocos) {
+    if (b.id === 'caixa') continue;
+    const membros = pos.filter(p => p.qtd > 0 && blocoDe(p.ticker, m, p) === b.id && !m.capital_risco.includes(p.ticker) && !m.congelados.includes(p.ticker));
+    const dy = (p: PosicaoM) => (p.valor > 0 ? ((p.renda_mes ?? 0) * 12) / p.valor : 0);
+    membros.sort((a, z) => dy(z) - dy(a) || z.valor - a.valor).slice(m.nucleo_por_bloco).forEach(p => fora.add(p.ticker));
+  }
+  return fora;
 }
 
 /** Retrato dos 5 blocos. Caixa = caixa da corretora + renda fixa. */
@@ -140,6 +156,8 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
 
   const pulverizacao = antes.patrimonio < m.pulverizacao_ate;
   const naCarteira = new Set(pos.filter(p => p.qtd > 0).map(p => p.ticker));
+  const fora = foraDoNucleo(pos, m, antes.patrimonio);
+  if (fora.size) bloqueios.push(`${[...fora].join(' e ')}: fora do núcleo do bloco (até ${m.pulverizacao_ate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}, só os ${m.nucleo_por_bloco} de maior renda de cada bloco recebem aporte; ficam como estão, sem venda).`);
   const pesoDepois = (b: BlocoStatus) => (b.valor / patDepois) * 100;
   const filaBlocos = antes.blocos
     .filter(b => b.id !== 'caixa')
@@ -152,7 +170,7 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
     const def = m.blocos.find(x => x.id === b.id)!;
     // Base Patrimonial não financia o Capital de Risco (baldes separados)
     let tks = [...new Set([...b.tickers, ...(pulverizacao ? [] : def.tickers)])].filter(t => !m.congelados.includes(t) && !m.capital_risco.includes(t));
-    if (pulverizacao) tks = tks.filter(t => naCarteira.has(t));
+    if (pulverizacao) tks = tks.filter(t => naCarteira.has(t) && !fora.has(t));
     if (b.id === 'fiis') {   // 10% tijolo + 10% papel: o sub-bloco mais atrasado na frente
       const pt = antes.fii_sub?.tijolo ?? 0, pp = antes.fii_sub?.papel ?? 0;
       const meia = def.alvo / 2;
@@ -235,6 +253,7 @@ export function filaCompleta(pos: PosicaoM[], caixa: number, rf: number, m: Matr
   const ret = retratoMatriz(pos, caixa, rf, m);
   const nome = (b: BlocoId) => m.blocos.find(x => x.id === b)?.nome ?? b;
   const fiiMeia = (m.blocos.find(x => x.id === 'fiis')?.alvo ?? 20) / 2;
+  const fora = foraDoNucleo(pos, m, ret.patrimonio);
   const intra = (b: BlocoStatus) => {
     const lista = pos.filter(p => p.qtd > 0 && blocoDe(p.ticker, m, p) === b.id).map(p => {
       const preco = precos[p.ticker] ?? p.preco;
@@ -257,6 +276,7 @@ export function filaCompleta(pos: PosicaoM[], caixa: number, rf: number, m: Matr
     const dTxt = `${desconto < 0 ? '' : '+'}${desconto.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs PM${fomo ? ` · alta de ${p.var_dia?.toLocaleString('pt-BR')}% hoje (anti-FOMO)` : ''}`;
     if (m.capital_risco.includes(p.ticker)) { const r = avaliarRisco(p, m, precos); congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'capital_risco', motivo: `Capital de Risco (fora da fila da Base) · ${r.texto}` }); continue; }
     if (m.congelados.includes(p.ticker)) { congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'ativo_congelado', motivo: 'ativo congelado: sem aporte, sem venda' }); continue; }
+    if (fora.has(p.ticker) && b.status !== 'congelado') { congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'ativo_congelado', motivo: `fora do núcleo do bloco: até ${m.pulverizacao_ate.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })} de patrimônio só os ${m.nucleo_por_bloco} de maior renda recebem aporte · fica como está, sem venda · ${dTxt}` }); continue; }
     if (b.status === 'congelado') { congelados.push({ ticker: p.ticker, bloco: b.id, grupo: 'bloco_congelado', motivo: `${nome(b.id)} em ${b.peso.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% (teto ${b.teto}%): sem aporte; proventos vão para a fila` }); continue; }
     out.push({ ticker: p.ticker, bloco: b.id, grupo: b.status === 'no_alvo' ? 'no_alvo' : 'fila',
       motivo: `${nome(b.id)} ${b.status === 'no_alvo' ? (b.peso > b.alvo ? `acima do alvo (${b.peso.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%), abaixo do teto` : 'no alvo') : `${pp} pp abaixo do alvo`} · ${dTxt}` });
@@ -278,9 +298,10 @@ export function rendaMensalRF(saldoRf: number, m: Matriz): number {
 
 /** Alvo individual (% do patrimônio): FIIs 10% tijolo + 10% papel, divididos entre os ativos de cada lado;
  *  nos outros blocos, o alvo do bloco dividido igualmente entre os ativos que estão na carteira. */
-export function alvosIndividuais(pos: PosicaoM[], m: Matriz): Record<string, { alvo: number; bloco: BlocoId }> {
+export function alvosIndividuais(pos: PosicaoM[], m: Matriz, patrimonio = Infinity): Record<string, { alvo: number; bloco: BlocoId }> {
   const out: Record<string, { alvo: number; bloco: BlocoId }> = {};
-  const vivos = pos.filter(p => p.qtd > 0);
+  const fora = foraDoNucleo(pos, m, patrimonio);   // fora do núcleo não tem alvo: fica como está
+  const vivos = pos.filter(p => p.qtd > 0 && !fora.has(p.ticker));
   for (const b of m.blocos) {
     if (b.id === 'caixa') continue;
     const membros = vivos.filter(p => blocoDe(p.ticker, m, p) === b.id).map(p => p.ticker);

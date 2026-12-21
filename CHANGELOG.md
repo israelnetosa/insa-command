@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.33 · Núcleo por bloco
+
+- Até R$ 25 mil de patrimônio, **só os 2 ativos de maior renda de cada bloco recebem aporte** (DY corrente; empate pelo maior valor). Os demais ficam como estão, sem aporte e sem venda, até a carteira passar de R$ 25 mil. Migalhas não compõem: cada real vai para onde gera mais renda para reinvestir.
+- Os ativos fora do núcleo aparecem nos Pelotões no fim da fila, com o motivo, e não têm alvo individual; o alvo do bloco se divide entre os 2 do núcleo.
+
 ## 2.32 · Aporte real, não o mínimo
 
 - O aporte mensal das configurações (R$ 500) passa a ser tratado como **mínimo**. O app calcula a **média real** dos aportes lançados no razão (desde o primeiro mês com aporte) e usa essa média nas projeções e nos prazos dos marcos.

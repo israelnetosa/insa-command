@@ -293,3 +293,18 @@ test('alerta de variação do dia: 3% a 6% é atenção, não crítico', () => {
     missao: { meta_mensal: 20000, dy_missao: 10, marcos: [100], teto_concentracao: 25 } });
   assert.equal(st.alertas.find((a: any) => a.texto.startsWith('RADL3'))?.nivel, 'atencao');
 });
+
+test('núcleo por bloco: até R$ 25 mil só os 2 de maior renda do bloco recebem aporte; os outros ficam sem venda', async () => {
+  const { foraDoNucleo, filaCompleta, alvosIndividuais } = await import('../src/matriz.ts');
+  const R = (t: string, qtd: number, preco: number, renda: number) => ({ ...P(t, qtd, preco, preco), renda_mes: renda });
+  const pos = [R('CMIG4', 80, 11, 7.5), R('TAEE11', 11, 39, 2.76), R('EQTL3', 3, 35, 0.4), R('ITUB4', 25, 41, 7), R('MXRF11', 90, 8.6, 9), R('BTLG11', 8, 96, 6.4)];
+  const fora = foraDoNucleo(pos, MZ, 6600);
+  assert.deepEqual([...fora], ['EQTL3']);                       // energia: CMIG4 (10,2%) e TAEE11 (7,7%) ficam; EQTL3 (4,6%) sai
+  assert.equal(foraDoNucleo(pos, MZ, 30000).size, 0);           // acima de R$ 25 mil a regra desliga
+  const o = ordemAporte(pos, 0, 1500, 500, MZ);
+  assert.ok(!o.fila.flatMap(f => f.candidatos.map(c => c.ticker)).includes('EQTL3'));
+  const f = filaCompleta(pos, 0, 1500, MZ, o);
+  assert.ok(f.find(x => x.ticker === 'EQTL3')?.grupo.endsWith('congelado'));   // nunca na fila de compra
+  assert.equal(alvosIndividuais(pos, MZ, 6600).EQTL3, undefined);
+  assert.equal(alvosIndividuais(pos, MZ, 6600).CMIG4.alvo, 10);   // energia 20% ÷ 2 do núcleo
+});

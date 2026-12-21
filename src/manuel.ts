@@ -154,7 +154,7 @@ MATRIZ DE ALOCAÇÃO ALVO (5 blocos; revisada em 21/12/2026 para priorizar renda
 3. Energia Elétrica (CMIG4, TAEE11, EQTL3): alvo 20% | teto 25%
 4. FIIs (15% tijolo BTLG11 + 15% papel MXRF11): alvo 30% | teto 35%. Lista de espera, só com patrimônio acima de R$ 25 mil (regra de não pulverizar), nesta ordem: GGRC11 (tijolo logístico), BTHF11 (híbrido), XPML11 (shoppings); quando entrarem, o bloco se divide entre eles
 5. Crescimento / ETFs / Outros (WEGE3, NDIV11, RADL3, BITC11): alvo 10% | teto 15% (acima do teto fica sem aportes até diluir; nada é vendido)
-Nenhum ativo está congelado individualmente: só blocos acima do teto ficam congelados.
+NÚCLEO POR BLOCO (21/12/2026): até R$ 25 mil de patrimônio, só os 2 ativos de maior renda (DY corrente) de cada bloco recebem aporte; os demais ficam como estão, sem aporte e sem venda, até a carteira passar de R$ 25 mil. Blocos acima do teto ficam congelados.
 REGRAS INVIOLÁVEIS
 1. TRAVA DE CAIXA: Caixa/RF < 15% → 50% de qualquer aporte vai para RF de liquidez diária. Proibido zerar o caixa para comprar renda variável.
 2. TRAVA DE CONCENTRAÇÃO: bloco acima do seu teto = CONGELADO PARA APORTES; os proventos dele vão para blocos abaixo do alvo.

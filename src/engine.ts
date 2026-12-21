@@ -287,9 +287,9 @@ export function buildState(input: {
   if (semCot.length) alertas.push({ nivel: 'atencao', texto: semCot.length === linhas.length
     ? 'Nenhuma cotação disponível ainda: valores calculados pelo preço médio.'
     : `Sem cotação para ${semCot.join(', ')}: valor pelo preço médio.` });
-  const posM = linhas.map(l => ({ ticker: l.ticker, valor: l.valor, preco: l.preco, preco_medio: l.preco_medio, var_dia: l.var_dia, tipo: l.tipo, setor: l.setor, qtd: l.qtd, zona: l.zona }));
+  const posM = linhas.map(l => ({ ticker: l.ticker, valor: l.valor, preco: l.preco, preco_medio: l.preco_medio, var_dia: l.var_dia, tipo: l.tipo, setor: l.setor, qtd: l.qtd, zona: l.zona, renda_mes: l.renda_mes_estimada }));
   const matriz = retratoMatriz(posM, caixa, rf, MZ);
-  const alvosInd = alvosIndividuais(posM, MZ);
+  const alvosInd = alvosIndividuais(posM, MZ, matriz.patrimonio);
   for (const l of linhas as any[]) {
     const ai = alvosInd[l.ticker]; const b = matriz.blocos.find(x => x.id === ai?.bloco);
     l.alvo_individual = ai?.alvo ?? 0; l.bloco = ai?.bloco ?? null; l.bloco_status = b?.status ?? null;
