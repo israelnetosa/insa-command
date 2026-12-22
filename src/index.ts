@@ -152,7 +152,7 @@ async function mercadoDiario(env: Env, forcar = false) {
   if (!forcar && idade < 20 * 3600_000) return null;
   if (!forcar && ult?.em && !(h >= 21 || h < 11)) return null;   // depois do fechamento da B3 (17h de Brasília)
   const t = await env.DB.prepare(`SELECT ticker FROM assets WHERE ativo = 1`).all<{ ticker: string }>();
-  const r = await atualizarDadosMercado(env.DB, t.results.map(x => x.ticker));
+  const r = await atualizarDadosMercado(env.DB, t.results.map(x => x.ticker), env.BRAPI_TOKEN);
   await audit(env, 'dados_mercado_atualizados', { ok: r.atualizados.length, sem_provento: r.sem_provento, falharam: r.falharam });
   return r;
 }

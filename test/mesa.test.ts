@@ -36,3 +36,10 @@ test('mesa: elegíveis primeiro; congelado, fora do núcleo e risco ficam de for
   assert.match(m.find(o => o.ticker === 'EQTL3')!.fora_motivo!, /núcleo/);
   assert.match(m.find(o => o.ticker === 'BITC11')!.fora_motivo!, /Risco/);
 });
+
+test('guarda: queda brusca vinda do Yahoo não substitui o dado anterior; brapi substitui', async () => {
+  const { provavelIncompleto } = await import('../src/market.ts');
+  assert.equal(provavelIncompleto(0.93, 0.258, 'Yahoo Finance (12 meses)'), true);     // ITUB4: Yahoo sem JCP
+  assert.equal(provavelIncompleto(0.93, 0.258, 'brapi.dev (B3, 12 meses) + Yahoo (52 semanas)'), false);
+  assert.equal(provavelIncompleto(1.2, 0.1, 'Yahoo Finance (12 meses)'), false);
+});
