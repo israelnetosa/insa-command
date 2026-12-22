@@ -1092,19 +1092,27 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 @media (max-width: 620px) { .auditoria .aud-lista li { flex-direction: column; align-items: stretch; } }
 
 /* Bola de neve */
-.bola h2 { margin-bottom: 6px; }
-.bn-graf { display: flex; align-items: flex-end; gap: 3px; height: 180px; margin: 14px 0 6px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
-.bn-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; min-width: 3px; position: relative; }
+.bn-hero { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin: 2px 0 6px; }
+.bn-hero b { font: 700 40px/1 var(--head); color: var(--sinal); letter-spacing: .01em; white-space: nowrap; text-shadow: 0 0 24px rgba(92,255,176,.25); }
+.bn-hero span { color: var(--tx2); max-width: 46ch; line-height: 1.45; }
+.bn-graf { display: flex; align-items: flex-end; gap: 3px; height: 170px; margin: 18px 0 6px; border-bottom: 1px solid var(--line); }
+.bn-col { flex: 1; min-width: 3px; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; position: relative; }
 .bn-col i { display: block; width: 100%; }
-.bn-col i.g { background: linear-gradient(180deg, var(--sinal), rgba(92,255,176,.45)); border-radius: 2px 2px 0 0; }
-.bn-col i.a { background: var(--holo-3); }
-.bn-col.virada::after { content: 'virada'; position: absolute; top: -2px; left: 50%; transform: translateX(-50%); font: 10px var(--mono); color: var(--reator); white-space: nowrap; }
+.bn-col i.g { background: linear-gradient(180deg, var(--sinal), rgba(92,255,176,.4)); border-radius: 2px 2px 0 0; }
+.bn-col i.a { background: rgba(72,229,255,.28); }
 .bn-col.virada i.a { background: var(--reator); }
-.bn-eixo { display: flex; justify-content: space-between; align-items: center; font: 11px var(--mono); color: var(--tx3); gap: 8px; flex-wrap: wrap; }
-.bn-leg i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 10px; vertical-align: -1px; border-radius: 2px; }
-.bn-leg i.a { background: var(--holo-3); } .bn-leg i.g { background: var(--sinal); }
-.bn-marcos { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 14px 0; }
-.bn-marco { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
-.bn-marco b { color: var(--sinal); font-weight: 600; margin-right: 4px; }
-.bn-kpis > div { display: flex; flex-direction: column; gap: 2px; }
-.bn-kpis b { font-size: 17px; color: var(--tx); }
+.bn-col.virada::before { content: ''; position: absolute; left: 50%; top: 18px; bottom: 0; border-left: 1px dashed rgba(255,179,71,.55); }
+.bn-col em { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font: 600 10px var(--mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--reator); white-space: nowrap; }
+.bn-eixo { display: flex; justify-content: space-between; align-items: center; gap: 8px; font: 11px var(--mono); color: var(--tx3); }
+.bn-leg { display: flex; align-items: center; gap: 6px; }
+.bn-leg i { width: 9px; height: 9px; border-radius: 2px; margin-left: 8px; }
+.bn-leg i.a { background: rgba(72,229,255,.28); } .bn-leg i.g { background: var(--sinal); }
+.bn-marcos { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 14px; }
+.bn-marco { border: 1px solid var(--borda, var(--line)); border-radius: 999px; padding: 4px 11px; font-size: 13px; color: var(--tx2); }
+.bn-marco b { color: var(--tx); font-weight: 600; margin-left: 4px; }
+.bn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.bn-kpi { border: 1px solid var(--borda, var(--line)); border-radius: 8px; padding: 10px 12px; background: rgba(4,16,25,.35); display: flex; flex-direction: column; gap: 4px; }
+.bn-kpi b { font: 700 20px/1.1 var(--head); color: var(--tx); }
+.bn-kpi span { font-size: 12.5px; color: var(--tx3); line-height: 1.4; }
+.bn-nota { margin: 12px 0 0; font-size: 12px; }
+@media (max-width: 560px) { .bn-hero b { font-size: 32px; } .bn-graf { height: 140px; gap: 2px; } .bn-eixo { flex-wrap: wrap; } .bn-marcos { gap: 6px; } .bn-marco { font-size: 12px; padding: 3px 9px; } .bn-kpi { padding: 8px 10px; } .bn-kpi b { font-size: 18px; } .bn-leg { order: 3; width: 100%; justify-content: center; margin-top: 6px; } }
