@@ -418,10 +418,10 @@ function ligarAuditoria() {
     catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = 'conferir agora'; }
   });
   document.querySelectorAll('[data-aud]').forEach(b => b.addEventListener('click', async () => {
-    const p = S.auditoria?.pendencias?.[Number(b.dataset.aud)]?.proposta; if (!p) return;
+    const pend = S.auditoria?.pendencias?.[Number(b.dataset.aud)]; const p = pend?.proposta; if (!p) return;
     b.disabled = true;
     try {
-      await api('/api/movements', { method: 'POST', body: { ...p, confirmado: true } });
+      for (const l of (pend.lancamentos?.length ? pend.lancamentos : [p])) await api('/api/movements', { method: 'POST', body: { ...l, confirmado: true } });
       toast('Lançado. Reconferindo com o banco…');
       await api('/api/auditoria', { method: 'POST' }).catch(() => null);
       S = null; await load(); route('cockpit');

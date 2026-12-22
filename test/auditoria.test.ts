@@ -26,3 +26,9 @@ test('provento pago: usa o valor do crédito do banco quando ele aparece na cont
   assert.equal(p.proposta!.valor, 3.71); assert.equal(p.proposta!.data, '2026-11-27');
   assert.match(p.texto, /creditado em 27\/11/);
 });
+
+test('provento sem dinheiro novo: com o caixa batendo, reclassifica (provento + estorno do mesmo valor)', () => {
+  const r = auditar({ ...base, esperados: [{ ticker: 'RADL3', pagamento: '2026-12-01', valor_estimado: 0.6 }] } as any);
+  const l = r.pendencias[0].lancamentos!;
+  assert.deepEqual(l.map(x => [x.tipo, x.valor]), [['provento', 0.6], ['ajuste_caixa', -0.6]]);
+});

@@ -3,7 +3,7 @@
 // Nada é gravado aqui: a gravação continua exigindo o toque do dono.
 
 export interface Proposta { tipo: string; data: string; ticker?: string | null; valor?: number | null; qtd?: number | null; preco?: number | null; nota: string }
-export interface Pendencia { tipo: 'quantidade' | 'renda_fixa' | 'caixa' | 'provento'; ticker?: string; texto: string; valor?: number; proposta?: Proposta }
+export interface Pendencia { tipo: 'quantidade' | 'renda_fixa' | 'caixa' | 'provento'; ticker?: string; texto: string; valor?: number; proposta?: Proposta; lancamentos?: Proposta[] }
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
 const brl = (x: number) => x.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -44,10 +44,16 @@ export function auditar(entrada: {
     const c = idx >= 0 ? entrada.creditos[idx] : null;
     if (idx >= 0) usados.add(idx);
     const valor = r2(c ? c.valor : e.valor_estimado);
+    const prov: Proposta = { tipo: 'provento', data: c?.data ?? e.pagamento, ticker: e.ticker, valor, nota: c ? `Conciliação automática: crédito do Nubank "${c.descricao.slice(0, 60)}"` : 'Conciliação automática: provento pago pela empresa (valor estimado)' };
+    // caixa já batendo com o banco = esse dinheiro já entrou no razão como outra coisa (ajuste ou aporte):
+    // reclassifica (provento + estorno do mesmo valor no caixa), sem criar dinheiro que o banco não tem
+    const caixaBate = entrada.caixa_banco != null && Math.abs(entrada.caixa_app - entrada.caixa_banco) <= 1;
     pend.push({ tipo: 'provento', ticker: e.ticker, valor,
-      texto: c ? `${e.ticker}: provento de ${brl(valor)} creditado em ${br(c.data)} no banco e ausente no razão.`
-               : `${e.ticker}: a empresa pagou em ${br(e.pagamento)} (≈ ${brl(valor)}) e não há lançamento. Confira o extrato.`,
-      proposta: { tipo: 'provento', data: c?.data ?? e.pagamento, ticker: e.ticker, valor, nota: c ? `Conciliação automática: crédito do Nubank "${c.descricao.slice(0, 60)}"` : 'Conciliação automática: provento pago pela empresa (valor estimado; confira o extrato)' } });
+      texto: (c ? `${e.ticker}: provento de ${brl(valor)} creditado em ${br(c.data)} no banco e ausente no razão.`
+               : `${e.ticker}: a empresa pagou em ${br(e.pagamento)} (≈ ${brl(valor)}) e não há lançamento.`)
+        + (caixaBate ? ' O caixa já bate com o banco: o valor entrou como outro lançamento e será reclassificado como provento.' : ''),
+      proposta: prov,
+      lancamentos: caixaBate ? [prov, { tipo: 'ajuste_caixa', data: prov.data, valor: -valor, nota: `Reclassificação: o provento de ${e.ticker} já estava no caixa como outro lançamento` }] : [prov] });
   }
   return { em: Date.now(), em_dia: pend.length === 0, pendencias: pend };
 }

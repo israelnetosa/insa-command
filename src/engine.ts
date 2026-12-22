@@ -331,7 +331,11 @@ export function buildState(input: {
       if (!(pg <= hojeMs - 5 * 864e5 && pg >= hojeMs - 60 * 864e5)) continue;
       const registrado = input.movements.some((m: any) => m.tipo === 'provento' && m.ticker === l.ticker && !m.anulado
         && Math.abs(Date.parse(m.data) - pg) <= 20 * 864e5);
-      const estimado = r2(ev.valor * l.qtd);
+      // cotas no fim do dia da data-com (quem comprou depois não recebe)
+      const qtdNaData = input.movements.filter((m: any) => m.ticker === l.ticker && !m.anulado && m.data <= ev.data).reduce((q: number, m: any) =>
+        m.tipo === 'saldo_inicial' || m.tipo === 'compra' ? q + (m.qtd ?? 0) : m.tipo === 'venda' ? q - (m.qtd ?? 0)
+          : m.tipo === 'desdobramento' ? q * (m.qtd ?? 1) : m.tipo === 'grupamento' ? q / (m.qtd ?? 1) : q, 0);
+      const estimado = r2(ev.valor * qtdNaData);
       if (!registrado && estimado >= 0.05) proventosPendentes.push({ ticker: l.ticker, pagamento: ev.pagamento, valor_estimado: estimado });
       if (!registrado && estimado >= 0.05) alertas.push({ nivel: 'info', texto: `Provento de ${l.ticker} pago em ${ev.pagamento.split('-').reverse().join('/')} (≈ ${estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}) ainda não está no razão: confira o extrato e lance em Registrar.` });
     }
