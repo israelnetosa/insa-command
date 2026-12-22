@@ -362,3 +362,15 @@ export function baldes(pos: PosicaoM[], caixa: number, rf: number, m: Matriz, pr
     gatilhos: risco.map(p => avaliarRisco(p, m, precos)),
   };
 }
+
+/** Fases do Método INSA, derivadas da matriz (substituem as fases por ativo do plano antigo). */
+export function fasesDaMatriz(m: Matriz) {
+  const pesos = Object.fromEntries(m.blocos.map(b => [b.nome, b.alvo]));
+  const lim = m.pulverizacao_ate;
+  return [
+    { id: 'nucleo', nome: 'Fase Núcleo', ate: lim, dy: 0, pesos,
+      descricao: `Até ${lim.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })}: nenhum ticker novo, só os ${m.nucleo_por_bloco} melhores pagadores de cada bloco recebem aporte.` },
+    { id: 'expansao', nome: 'Fase Expansão', ate: null, dy: 0, pesos,
+      descricao: 'Acima do limite: a fila de espera da matriz entra e o núcleo de cada bloco se amplia.' },
+  ];
+}

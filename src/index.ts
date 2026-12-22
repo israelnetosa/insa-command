@@ -5,7 +5,7 @@ import { MESTRES } from './mestres.ts';
 import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
-import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, type BlocoId } from './matriz.ts';
+import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
 import { codigoConvite, slugValido, urlCliente } from './convite.ts';
 import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
@@ -92,12 +92,12 @@ async function state(env: Env) {
   const matrizSalva = d.settings.matriz ?? (cliente ? MATRIZ_LIMPA : undefined);
   const st = buildState({
     movements: d.movements, assets: d.assets, quotes: d.quotes,
-    fases: d.settings.fases ?? [], missao: d.settings.missao ?? (cliente ? { meta_mensal: 5000, dy_missao: 8, marcos: [100, 500, 1000, 5000], teto_concentracao: 25 } : { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 }),
+    fases: fasesDaMatriz(matrizDe(matrizSalva)), missao: d.settings.missao ?? (cliente ? { meta_mensal: 5000, dy_missao: 8, marcos: [100, 500, 1000, 5000], teto_concentracao: 25 } : { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 }),
     aporte_mensal: d.settings.aporte_mensal ?? 0, calendario_estimado: d.settings.calendario_estimado,
     // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
     matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : matrizSalva,
   });
-  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: d.settings.fases ?? [], aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
+  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
 
 async function audit(env: Env, acao: string, dados?: unknown) {
@@ -406,6 +406,24 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (economico && !r.propostas.length && r.texto)
       await tk.memo!.set(chave, JSON.stringify({ texto: r.texto, provedor: r.provedor, modelo: r.modelo, ferramentas: r.ferramentas, fontes: r.fontes }), 60).catch(() => null);
     return registrar(r);
+  }
+
+  // ───────── plano escrito (estratégia e regras): atualização pelo dono, com auditoria ─────────
+  if (path === '/api/estrategia' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    const ops: D1PreparedStatement[] = [];
+    if (b.estrategia && typeof b.estrategia === 'object') {
+      const atual = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'estrategia'`).first<{ valor: string }>();
+      const novo = { ...(atual ? JSON.parse(atual.valor) : {}), ...b.estrategia, atualizado_em: new Date().toISOString().slice(0, 10) };
+      for (const k of (Array.isArray(b.remover) ? b.remover : [])) delete novo[String(k)];
+      ops.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('estrategia', ?)`).bind(JSON.stringify(novo)));
+    }
+    if (Array.isArray(b.regras)) ops.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('regras', ?)`).bind(JSON.stringify(b.regras.map((x: any) => String(x).slice(0, 400)).slice(0, 30))));
+    if (Array.isArray(b.lentes)) ops.push(env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('lentes', ?)`).bind(JSON.stringify(b.lentes.slice(0, 10))));
+    if (!ops.length) return json({ erro: 'Nada para atualizar.' }, 400);
+    await env.DB.batch(ops);
+    await audit(env, 'plano_escrito_atualizado', { campos: [b.estrategia ? 'estrategia' : '', b.regras ? 'regras' : '', b.lentes ? 'lentes' : ''].filter(Boolean), remover: b.remover ?? [] });
+    return json({ ok: true });
   }
 
   // ───────── perfil e onboarding (primeiro acesso, conduzido pelo Manuel) ─────────

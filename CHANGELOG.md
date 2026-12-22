@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.37.2 — Uma fonte de verdade: a matriz
+- Plano: a tabela "alvo vs. campo" mostra os 5 blocos da matriz (alvo, teto, atual, situação), não mais os pesos por ativo da Fase 1 de outubro.
+- Fases derivadas da matriz: Núcleo (até o limite de pulverização) e Expansão.
+- Estratégia: metas de renda e cenários calculados no ritmo real (antes: tabela fixa de R$ 500/mês); candidatos marcados como estudo.
+- POST /api/estrategia: o dono atualiza o plano escrito (estratégia, regras, lentes) com auditoria.
+
 ## 2.37.1 — Roteiro dos 12 meses calculado
 - O roteiro deixa de ser a tabela fixa importada em 09/10/2026 (preços antigos, matriz antiga, R$ 500/mês, com WEGE3/NDIV11 congelados e sem MXRF11).
 - Agora é o próprio motor de ordem aplicado mês a mês: ritmo real de aporte, matriz atual com todas as travas, preços de hoje, sobra para RF e proventos reinvestidos. Recalcula a cada abertura.
