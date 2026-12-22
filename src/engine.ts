@@ -318,6 +318,22 @@ export function buildState(input: {
     regra: 'só FIIs, bancos e energia (crescimento fora)',
   };
 
+  // Provento já pago pela empresa (data de pagamento da B3) e ainda não registrado no razão: avisa para conferir o extrato
+  const hojeMs = (input.agora ?? new Date()).getTime();
+  for (const l of linhas) {
+    const a: any = A.get(l.ticker); if (!a?.proventos_json) continue;
+    let evs: { data: string; valor: number; pagamento?: string }[] = [];
+    try { evs = JSON.parse(a.proventos_json); } catch { continue; }
+    for (const ev of evs) {
+      if (!ev.pagamento) continue;
+      const pg = Date.parse(ev.pagamento);
+      if (!(pg <= hojeMs - 5 * 864e5 && pg >= hojeMs - 60 * 864e5)) continue;
+      const registrado = input.movements.some((m: any) => m.tipo === 'provento' && m.ticker === l.ticker && !m.anulado
+        && Math.abs(Date.parse(m.data) - pg) <= 20 * 864e5);
+      const estimado = r2(ev.valor * l.qtd);
+      if (!registrado && estimado >= 0.05) alertas.push({ nivel: 'info', texto: `Provento de ${l.ticker} pago em ${ev.pagamento.split('-').reverse().join('/')} (≈ ${estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}) ainda não está no razão: confira o extrato e lance em Registrar.` });
+    }
+  }
   // Mesa de Oportunidades: as 5 lentes sobre cada ativo, com os dados de mercado reais
   const mesas = (x: any) => { try { return Array.isArray(x) ? x : x ? JSON.parse(x) : []; } catch { return []; } };
   const mesa = mesaDeOportunidades(linhas.map((l: any) => { const a: any = A.get(l.ticker) ?? {}; return {

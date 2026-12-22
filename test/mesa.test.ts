@@ -53,3 +53,25 @@ test('pagador anual: dividendo que caiu fora da janela de 12 meses entra pela m�
   assert.ok(Math.abs(r.div_12m - (1.81 + 0.36 + 1.4 + 0.32 + 0.35 + 0.35 + 0.36 + 0.02) / 2) < 1e-3, String(r.div_12m));
   assert.match(r.fonte, /24 meses/);
 });
+
+test('JCP mensal pequeno + dividendo anual grande (ITUB4): usa a média de 24 meses mesmo pagando todo mês', () => {
+  const ev = [] as { t: number; valor: number }[];
+  for (let i = 0; i < 24; i++) ev.push({ t: Date.UTC(2025, i, 28), valor: 0.018 });
+  ev.push({ t: dia(12, 9, 2025), valor: 1.81 });
+  const r = resumirHistorico('ITUB4', 39, [40], ev, 'brapi', agora);
+  assert.equal(r.mensal, true);
+  assert.match(r.fonte, /24 meses/);
+  assert.ok(r.div_12m > 1, String(r.div_12m));
+});
+
+test('provento pago e não registrado vira aviso; registrado não', async () => {
+  const { buildState } = await import('../src/engine.ts');
+  const prov = JSON.stringify([{ data: '2026-11-28', valor: 0.8, pagamento: '2026-12-12' }]);
+  const base = (movs: any[]) => buildState({ movements: [{ data: '2026-11-01', tipo: 'saldo_inicial', ticker: 'BTLG11', qtd: 8, preco: 98 }, ...movs] as any,
+    assets: [{ ticker: 'BTLG11', proventos_json: prov } as any], quotes: [], fases: [], aporte_mensal: 0, agora: new Date('2026-12-22T12:00:00Z'),
+    missao: { meta_mensal: 1000, dy_missao: 8, marcos: [100], teto_concentracao: 25 } } as any);
+  const aviso = (st: any) => st.alertas.find((a: any) => /BTLG11 pago em 12\/12/.test(a.texto));
+  assert.ok(aviso(base([])), 'deveria avisar');
+  assert.match(aviso(base([])).texto, /R\$\s?6,40/);
+  assert.equal(aviso(base([{ data: '2026-12-12', tipo: 'provento', ticker: 'BTLG11', valor: 6.4 }])), undefined);
+});

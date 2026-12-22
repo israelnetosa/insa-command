@@ -727,7 +727,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const banco = await lerBanco(await envBanco());
       await audit(env, 'banco_leitura', { investimentos: banco.investimentos.length });
       const st = await state(env);
-      return json({ conexao: banco.conexao, ...conferir(st.posicoes, banco), caixa_app: st.totais.caixa,
+      return json({ conexao: banco.conexao, ...conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0), caixa_app: st.totais.caixa,
         contas: banco.contas.map((c: any) => ({ tipo: c.tipo, subtipo: c.subtipo, nome: c.nome, saldo: c.saldo })) });
     } catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
   }
