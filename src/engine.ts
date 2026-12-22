@@ -1,4 +1,4 @@
-import { matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz } from './matriz.ts';
+import { matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz, type PosicaoM } from './matriz.ts';
 // INSA Command · motor da carteira
 // Funções puras: recebem o livro-razão e devolvem o estado derivado.
 // Nada aqui faz I/O, por isso é testável e roda igual no servidor e nos testes.
@@ -315,6 +315,9 @@ export function buildState(input: {
     regra: 'só FIIs, bancos e energia (crescimento fora)',
   };
 
+  // roteiro dos próximos 12 meses: o próprio motor de ordem aplicado mês a mês (ver roteiroDinamico)
+  const ritmoR = aporteMedio(input.movements, input.agora);
+  const roteiro = roteiroDinamico(posM, caixa, rf, Math.max(input.aporte_mensal || 0, ritmoR.media), MZ, precos, input.agora ?? new Date());
   const dyProj = investido + rf ? rendaTotal * 12 / (investido + rf) * 100 : 0;
   const ritmo = aporteMedio(input.movements, input.agora);
   // projeção pelo que de fato entra por mês; o aporte configurado é o piso
@@ -352,6 +355,7 @@ export function buildState(input: {
     calendario: porMes,
     matriz: { ...matriz, regras: MZ },
     plano: ordemAporte(posM, caixa, rf, 0, MZ, precos),
+    roteiro,
     ordem_mensal: ordemMensal,
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),
@@ -360,4 +364,42 @@ export function buildState(input: {
     projecao: proj,
     alertas,
   };
+}
+
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/**
+ * Roteiro dos próximos meses calculado, não escrito à mão: a cada mês entra o aporte (ritmo real), o motor de ordem
+ * decide a compra com a matriz atual e os preços de hoje, a sobra vai para RF, e os proventos do mês são reinvestidos.
+ * Não projeta valorização nem queda: é o caminho "a preços de hoje", refeito a cada abertura do app.
+ */
+export function roteiroDinamico(pos0: PosicaoM[], caixa0: number, rf0: number, aporte: number, m: Matriz, precos: Record<string, number>, agora: Date, meses = 12) {
+  const pos = pos0.map(p => ({ ...p }));
+  const rendaCota: Record<string, number> = {};
+  for (const p of pos0) rendaCota[p.ticker] = p.qtd > 0 ? (p.renda_mes ?? 0) / p.qtd : 0;
+  let caixa = caixa0, rf = rf0;
+  const linhas: { mes: number; rotulo: string; compras: string; meta_patrimonio: number; meta_renda: number; renda_fixa: number }[] = [];
+  for (let i = 1; i <= meses; i++) {
+    const renda = pos.reduce((s0, p) => s0 + p.qtd * (rendaCota[p.ticker] ?? 0), 0);
+    const entra = aporte + renda;                          // proventos do mês reinvestidos junto com o aporte
+    const o = ordemAporte(pos, caixa, rf, entra, m, precos);
+    let gasto = 0; const partes: string[] = [];
+    if (o.compra) {
+      let p = pos.find(x => x.ticker === o.compra!.ticker);
+      if (!p) { p = { ticker: o.compra.ticker, valor: 0, preco: o.compra.preco, preco_medio: o.compra.preco, var_dia: 0, qtd: 0, renda_mes: 0 }; pos.push(p); }
+      p.preco_medio = (p.preco_medio * p.qtd + o.compra.valor) / (p.qtd + o.compra.qtd);
+      p.qtd += o.compra.qtd; p.valor = r2(p.qtd * p.preco); p.var_dia = 0;
+      gasto = o.compra.valor; partes.push(`${o.compra.qtd} × ${o.compra.ticker}`);
+    }
+    const paraRf = r2(o.renda_fixa);   // já inclui o troco (sobra_para_rf)
+    const usado = r2(gasto + paraRf);
+    caixa = r2(Math.max(0, caixa + entra - usado));      // o que não foi usado fica no caixa da corretora
+    rf = r2(rf + paraRf);
+    if (paraRf >= 1) partes.push(`RF ${paraRf.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`);
+    const d = new Date(agora.getFullYear(), agora.getMonth() + i - 1, 1);
+    const pat = pos.reduce((s0, p) => s0 + p.valor, 0) + caixa + rf;
+    linhas.push({ mes: i, rotulo: `${MESES_CURTOS[d.getMonth()]}/${String(d.getFullYear()).slice(2)}`, compras: partes.join(' + ') || 'tudo em caixa', meta_patrimonio: r2(pat),
+      meta_renda: r2(pos.reduce((s0, p) => s0 + p.qtd * (rendaCota[p.ticker] ?? 0), 0)), renda_fixa: r2(rf) });
+  }
+  return { aporte_mensal: r2(aporte), meses: linhas };
 }

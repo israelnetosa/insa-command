@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.37.1 — Roteiro dos 12 meses calculado
+- O roteiro deixa de ser a tabela fixa importada em 09/10/2026 (preços antigos, matriz antiga, R$ 500/mês, com WEGE3/NDIV11 congelados e sem MXRF11).
+- Agora é o próprio motor de ordem aplicado mês a mês: ritmo real de aporte, matriz atual com todas as travas, preços de hoje, sobra para RF e proventos reinvestidos. Recalcula a cada abertura.
+- O Manuel usa o mesmo roteiro calculado; clientes sem plano importado também veem o roteiro.
+
 ## 2.37.0 — Formas de entrar e Android
 - Passkey (Face ID, digital, Windows Hello): criada no primeiro acesso ou em Ajustes → Formas de entrar; a tela de login oferece "Entrar com Face ID / digital".
 - "Continuar com Google": verificação do token no servidor (assinatura, emissor, audiência, validade, e-mail verificado); vincula a conta ao Comandante e permite entrar em aparelhos novos. Ativa quando a nuvem tem GOOGLE_CLIENT_ID.

@@ -1006,12 +1006,23 @@ async function liveTick(forcar) {
 // ───────── estratégia ─────────
 async function estrategia() {
   const e = S.estrategia;
+  if (!e && S.roteiro?.meses?.length) {   // sem plano importado (ex.: cliente): o roteiro calculado já é o plano
+    const R = S.roteiro, fim = R.meses[R.meses.length - 1];
+    return frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
+      <div class="card ponte"><div class="eyebrow">Objetivo</div><p>Chegar a ${brl(S.missao?.meta_mensal ?? 0)}/mês em proventos com o Método INSA.</p>
+        <p class="faint">Patrimônio hoje ${brl(S.totais.patrimonio)} · renda ${brl(S.totais.renda_mes_estimada)}/mês. No seu ritmo (${brl(R.aporte_mensal)}/mês), em 12 meses: ${brl(fim.meta_patrimonio)} e ${brl(fim.meta_renda)}/mês.</p></div>
+      <section class="card"><h2>Roteiro dos 12 meses</h2><div class="table-wrap"><table><thead><tr><th>Mês</th><th>Compras sugeridas</th><th>Meta de patrimônio</th><th>Meta de renda</th></tr></thead><tbody>
+        ${R.meses.map((r, i) => `<tr class="${i === 0 ? 'atual' : ''}"><td>${esc(r.rotulo)}${i === 0 ? ' ◀ próximo' : ''}</td><td>${esc(r.compras)}</td><td class="num">${brl(r.meta_patrimonio)}</td><td class="num">${brl(r.meta_renda)}</td></tr>`).join('')}</tbody></table></div>
+        <p class="faint">Calculado pelo motor de ordem com a sua matriz, preços de hoje, o seu ritmo de aporte e proventos reinvestidos. Não projeta valorização nem queda.</p></section>`);
+  }
   if (!e) return frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
     <div class="card empty"><p>A estratégia completa chega com o arquivo de migração do INSA Wallet.</p><div class="actions" style="justify-content:center"><a class="btn" href="#/ajustes">Importar migração</a><a class="btn ghost" href="#/plano">Ver fases e regras</a></div></div>`);
   const t = S.totais;
-  const rot = e.roteiro_12_meses || [];
-  const idx = rot.findIndex(r => r.meta_patrimonio > t.patrimonio);
-  const posRot = idx === -1 ? 'Roteiro de 12 meses concluído em patrimônio — hora de abrir a Fase 2.' : idx === 0 ? 'Antes do mês 1 do roteiro.' : `Entre o mês ${idx} e o mês ${idx + 1} do roteiro (meta do mês ${idx + 1}: ${brl(rot[idx].meta_patrimonio)} e ${brl(rot[idx].meta_renda)}/mês).`;
+  // roteiro calculado pelo motor a cada abertura: matriz atual, preços de hoje, ritmo real e proventos reinvestidos
+  const R = S.roteiro || { meses: [], aporte_mensal: 0 };
+  const rot = R.meses;
+  const fim = rot[rot.length - 1];
+  const posRot = fim ? `No seu ritmo real (${brl(R.aporte_mensal)}/mês), em 12 meses: patrimônio ${brl(fim.meta_patrimonio)} e renda ${brl(fim.meta_renda)}/mês.` : '';
   const tbl = (cab, linhas) => `<div class="table-wrap"><table><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
   frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
     <div class="card ponte"><div class="eyebrow">Objetivo</div><p>${esc(e.objetivo)}</p>
@@ -1020,8 +1031,8 @@ async function estrategia() {
       <div class="card"><h2>Decisões em vigor</h2>${(e.decisoes || []).map(d => `<p style="margin:0 0 10px"><span class="tag">${esc(d.data.split('-').reverse().join('/'))}</span> ${esc(d.texto)}</p>`).join('')}</div>
       <div class="card"><h2>Caixa de proventos</h2><ol style="padding-left:18px;margin:0">${(e.caixa_de_proventos || []).map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
     </section>
-    <section class="card"><h2>Roteiro dos 12 meses</h2>${tbl(['Mês', 'Compras sugeridas', 'Meta de patrimônio', 'Meta de renda'], rot.map((r, i) => `<tr class="${i === idx ? 'atual' : ''}"><td>${r.mes}${i === idx ? ' ◀' : ''}</td><td>${esc(r.compras)}</td><td class="num">${brl(r.meta_patrimonio)}</td><td class="num">${brl(r.meta_renda)}</td></tr>`))}
-      <p class="faint">${esc(e.roteiro_nota || '')}</p></section>
+    <section class="card"><h2>Roteiro dos 12 meses</h2>${tbl(['Mês', 'Compras sugeridas', 'Meta de patrimônio', 'Meta de renda'], rot.map((r, i) => `<tr class="${i === 0 ? 'atual' : ''}"><td>${esc(r.rotulo)}${i === 0 ? ' ◀ próximo' : ''}</td><td>${esc(r.compras)}</td><td class="num">${brl(r.meta_patrimonio)}</td><td class="num">${brl(r.meta_renda)}</td></tr>`))}
+      <p class="faint">Calculado hoje pelo motor de ordem, mês a mês: aporte de ${brl(R.aporte_mensal)}/mês (sua média real), matriz atual com as travas, preços de hoje e proventos reinvestidos. Não projeta valorização nem queda; muda sozinho quando os preços, o caixa ou a matriz mudam. Cada aporte real segue o plano do cockpit.</p></section>
     <section class="grid g2">
       <div class="card"><h2>Calendário de proventos</h2><p class="muted">${esc(e.calendario?.leitura || '')}</p>
         ${tbl(['Ativo', 'Frequência', 'Meses'], (e.calendario?.pagadores || []).map(p => `<tr><td><span class="tk">${esc(p.ticker)}</span></td><td>${esc(p.frequencia)}</td><td style="white-space:normal;text-align:left">${esc(p.meses)}</td></tr>`))}

@@ -309,3 +309,23 @@ test('núcleo por bloco: até R$ 25 mil só os 2 de maior renda do bloco recebem
   assert.equal(alvosIndividuais(pos, MZ, 6600).EQTL3, undefined);
   assert.equal(alvosIndividuais(pos, MZ, 6600).CMIG4.alvo, 10);   // energia 20% ÷ 2 do núcleo
 });
+
+test('roteiro dinâmico: cada mês soma aporte + proventos ao patrimônio, sem dinheiro do nada', async () => {
+  const { roteiroDinamico } = await import('../src/engine.ts');
+  const { MATRIZ_PADRAO } = await import('../src/matriz.ts');
+  const pos = [
+    { ticker: 'BTLG11', qtd: 20, preco: 96.6, preco_medio: 98, valor: 1932, var_dia: 0, renda_mes: 15.8 },
+    { ticker: 'MXRF11', qtd: 60, preco: 8.59, preco_medio: 9.4, valor: 515.4, var_dia: 0, renda_mes: 6 },
+    { ticker: 'ITUB4', qtd: 10, preco: 40, preco_medio: 35, valor: 400, var_dia: 0, renda_mes: 3 },
+  ];
+  const r = roteiroDinamico(pos as any, 30, 200, 1500, MATRIZ_PADRAO, { BTLG11: 96.6, MXRF11: 8.59, ITUB4: 40 }, new Date(2026, 11, 22));
+  assert.equal(r.meses.length, 12);
+  assert.equal(r.meses[0].rotulo, 'dez/26');
+  let antes = 1932 + 515.4 + 400 + 30 + 200, rendaAntes = 24.8;
+  for (const m of r.meses) {
+    assert.ok(Math.abs(m.meta_patrimonio - (antes + 1500 + rendaAntes)) < 0.05, `${m.rotulo}: ${m.meta_patrimonio} vs ${antes + 1500 + rendaAntes}`);
+    assert.ok(m.meta_renda >= rendaAntes - 1e-9);
+    antes = m.meta_patrimonio; rendaAntes = m.meta_renda;
+  }
+  assert.ok(!r.meses.some(m => /WEGE3|NDIV11|RADL3|BITC11/.test(m.compras)));
+});
