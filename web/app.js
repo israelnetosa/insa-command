@@ -636,7 +636,6 @@ async function razao() {
 // ───────── plano ─────────
 function plano() {
   const s = S, fase = s.fases.find(f => f.id === s.missao.fase?.id);
-  const pesoAtual = Object.fromEntries(s.posicoes.map(p => [p.ticker, p.peso]));
   const anos = (m) => (m == null ? '> 60 anos' : m < 24 ? `${m} meses` : `${nf(m / 12, 1)} anos`);
   const proj = s.projecao;
   const j = s.juros;
@@ -644,11 +643,14 @@ function plano() {
     <div class="juros-linha"><div><span>Selic hoje</span><b>${nf(j.selic, 2)}%</b><em>${esc(j.data_selic.split('-').reverse().join('/'))}</em></div>
       ${Object.entries(j.focus || {}).sort().slice(0, 4).map(([a, v]) => `<div><span>Fim de ${esc(a)}</span><b>${nf(v, 2)}%</b><em>Focus</em></div>`).join('')}</div>
     <p class="faint">A renda fixa do app rende pelo CDI real (≈ Selic − 0,10), com IR de 15%: ${nf(s.totais.taxa_rf_liquida, 2)}% líquido ao ano. Juros altos favorecem RF e FIIs de papel; juros em queda tendem a valorizar FIIs de tijolo e ações pagadoras. Focus de ${esc((j.data_focus || '').split('-').reverse().join('/'))}.</p></section>` : '';
-  frame('plano', `<div class="eyebrow">Plano</div><h1>${esc(fase?.nome ?? 'Plano')} · alvo vs. campo</h1>
+  const blocosM = s.matriz?.blocos ?? [];
+  const ST = { congelado: 'congelado (acima do teto)', abaixo: 'abaixo do alvo', no_alvo: 'no alvo', verde: 'acima do mínimo', vermelho: 'abaixo do mínimo' };
+  frame('plano', `<div class="eyebrow">Plano</div><h1>${esc(fase?.nome ?? 'Plano')} · matriz alvo vs. campo</h1>
+    ${fase?.descricao ? `<p class="muted">${esc(fase.descricao)}</p>` : ''}
     ${cardJuros}
-    ${fase ? `<div class="table-wrap"><table><thead><tr><th>Ativo</th><th>Alvo</th><th>Atual</th><th>Desvio</th><th style="width:40%">Distância</th></tr></thead><tbody>
-      ${Object.entries(fase.pesos).sort((a, b) => b[1] - a[1]).map(([t, w]) => { const a = pesoAtual[t] ?? 0, d = a - w; return `<tr><td><span class="tk">${esc(t)}</span></td><td class="num">${w}%</td><td class="num">${pct(a)}</td><td class="num ${d < 0 ? 'warn' : 'pos'}">${d > 0 ? '+' : ''}${pct(d)}</td>
-      <td><div class="bar" style="margin:0"><i style="width:${Math.min(100, a / w * 100)}%;background:${a >= w ? 'var(--green)' : 'var(--amber)'}"></i></div></td></tr>`; }).join('')}
+    ${blocosM.length ? `<div class="table-wrap"><table><thead><tr><th>Bloco</th><th>Alvo</th><th>Teto</th><th>Atual</th><th>Situação</th><th style="width:34%">Distância</th></tr></thead><tbody>
+      ${blocosM.map(b => `<tr><td>${esc(b.nome)}<br><span class="faint">${esc((b.tickers || []).join(' · '))}</span></td><td class="num">${b.alvo}%</td><td class="num">${b.teto}%</td><td class="num">${pct(b.peso)}</td><td>${esc(ST[b.status] || b.status)}</td>
+        <td><div class="bar" style="margin:0"><i style="width:${Math.min(100, b.peso / b.alvo * 100)}%;background:${b.peso > b.teto ? 'var(--red)' : b.peso >= b.alvo ? 'var(--green)' : 'var(--amber)'}"></i></div></td></tr>`).join('')}
     </tbody></table></div>` : ''}
     <section class="grid g2">
       <div class="card"><h2>Regras de engajamento</h2><ol style="padding-left:18px;margin:0">${s.regras.map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
@@ -1036,8 +1038,8 @@ async function estrategia() {
     <section class="grid g2">
       <div class="card"><h2>Calendário de proventos</h2><p class="muted">${esc(e.calendario?.leitura || '')}</p>
         ${tbl(['Ativo', 'Frequência', 'Meses'], (e.calendario?.pagadores || []).map(p => `<tr><td><span class="tk">${esc(p.ticker)}</span></td><td>${esc(p.frequencia)}</td><td style="white-space:normal;text-align:left">${esc(p.meses)}</td></tr>`))}
-        <p class="faint">Meses fracos: ${esc((e.calendario?.meses_fracos || []).join(', '))}. ${esc(e.calendario?.pesos_sugeridos_fase1_ajustada || '')}</p></div>
-      <div class="card"><h2>Candidatos da Fase 2</h2><p class="faint">FIIs de tijolo mensais (dados de ${esc((e.candidatos_fase2?.dados_de || '').split('-').reverse().join('/'))})</p>
+        <p class="faint">Meses fracos: ${esc((e.calendario?.meses_fracos || []).join(', '))}.</p></div>
+      <div class="card"><h2>Candidatos em estudo</h2><p class="faint">Pesquisa de ${esc((e.candidatos_fase2?.dados_de || '').split('-').reverse().join('/'))}, só para estudo. Quem recebe aporte é a matriz (veja Plano e a fila do Cockpit).</p>
         ${tbl(['FII', 'Segmento', 'DY 12m'], (e.candidatos_fase2?.fii_tijolo_mensal || []).map(c => `<tr><td><span class="tk">${esc(c.ticker)}</span></td><td>${esc(c.segmento)}</td><td class="num">${pct(c.dy, 2)}</td></tr>`))}
         <p class="faint" style="margin-top:10px">Ações mensais: ${(e.candidatos_fase2?.acoes_mensais || []).map(a => `${esc(a.ticker)} (${pct(a.dy, 2)}, ${esc(a.nota)})`).join(' · ')}</p>
         <div class="alert atencao" style="margin-top:8px">${esc(e.candidatos_fase2?.aviso_papel || '')}</div></div>
@@ -1047,8 +1049,9 @@ async function estrategia() {
       <div class="card"><h2>Riscos e proteções</h2>${tbl(['Risco', 'Como o plano se protege'], (e.riscos || []).map(r => `<tr><td>${esc(r.risco)}</td><td style="white-space:normal;text-align:left">${esc(r.protecao)}</td></tr>`))}</div>
     </section>
     <section class="grid g2">
-      <div class="card"><h2>Metas de renda (plano)</h2>${tbl(['Renda/mês', 'Patrimônio', 'Tempo', 'Marco'], (e.metas_renda || []).map(m => `<tr><td>${brl(m.renda, 0)}</td><td class="num">${brl(m.patrimonio, 0)}</td><td>${nf(m.anos, 1)} anos</td><td style="white-space:normal;text-align:left" class="faint">${esc(m.marco)}</td></tr>`))}
-        ${tbl(['Cenário', 'Retorno', '10 anos', '20 anos', 'Renda em 20a'], (e.cenarios_plano || []).map(c => `<tr><td>${esc(c.nome)}</td><td style="white-space:normal;text-align:left" class="faint">${esc(c.retorno)}</td><td class="num">${brl(c.anos10, 0)}</td><td class="num">${brl(c.anos20, 0)}</td><td class="num">${brl(c.renda20, 0)}</td></tr>`))}</div>
+      <div class="card"><h2>Metas de renda</h2><p class="faint" style="margin-top:-4px">Calculadas hoje no seu ritmo real (${brl(t.aporte_projecao ?? 0)}/mês), com proventos reinvestidos.</p>
+        ${tbl(['Renda/mês', 'Progresso', 'No seu ritmo', 'Com o dobro', 'Só o mínimo'], (S.radar || []).map(m => { const mm = (S.projecao?.marcos?.aporte_minimo || []).find(x => x.renda === m.marco)?.meses; const f = (n) => n == null ? '—' : n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return `<tr><td>${brl(m.marco, 0)}</td><td class="num">${m.atingido ? 'atingido' : pct(m.progresso)}</td><td>${f(m.meses)}</td><td>${f(m.meses_aporte_dobrado)}</td><td class="faint">${f(mm)}</td></tr>`; }))}
+        ${tbl(['Cenário', 'Premissa', 'R$ 100/mês', 'R$ 1.000/mês'], ['conservador', 'base', 'otimista'].map(k => { const c = S.projecao?.cenarios?.[k], mk = S.projecao?.marcos?.[k] || []; const g = (r) => { const n = mk.find(x => x.renda === r)?.meses; return n == null ? '—' : n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; }; return c ? `<tr><td>${esc(k[0].toUpperCase() + k.slice(1))}</td><td class="faint" style="white-space:normal;text-align:left">DY ${nf(c.dy, 1)}% + valorização ${nf(c.valorizacao, 0)}% a.a.</td><td>${g(100)}</td><td>${g(1000)}</td></tr>` : ''; }))}</div>
       <div class="card"><h2>Indicadores do mês (10 min)</h2><ol style="padding-left:18px;margin:0">${(e.indicadores_mensais || []).map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol>
         <p class="muted">${esc(e.checklist_anual || '')}</p></div>
     </section>
