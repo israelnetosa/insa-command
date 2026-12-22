@@ -102,8 +102,8 @@ export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: s
   // Uma linha curta por posição: ticker qtd PM preço var% peso bloco zona teto renda magic
   const linhas = (s.posicoes || []).map((p: any) =>
     `${p.ticker} ${n0(p.qtd)} ${n0(p.preco_medio)}${p.pm_estimado ? '*' : ''} ${n0(p.preco)} ${p.var_dia ?? '-'}% ${n0(p.peso)} ${(s.matriz?.blocos ?? []).find((b: any) => (b.tickers ?? []).includes(p.ticker))?.id ?? '-'} ${p.zona} ${n0(p.teto_bazin)} ${n0(p.renda_mes_estimada)} ${p.magic ? `${p.qtd}/${p.magic.magic}` : '-'}`);
-  const rot = e?.roteiro_12_meses as any[] | undefined;
-  const idx = rot ? rot.findIndex(r => r.meta_patrimonio > s.totais.patrimonio) : -1;
+  // roteiro calculado pelo motor (preços de hoje, ritmo real, matriz atual); o roteiro importado de out/2026 não vale mais
+  const rot = (s.roteiro?.meses ?? []) as any[];
   const t = s.totais, mi = s.missao;
   return [
     `${agora.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' })} BRT, pregão ${s.em_pregao ? 'aberto' : 'fechado'}.`,
@@ -120,7 +120,8 @@ export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: s
     (s.alertas || []).length ? `Alertas: ${(s.alertas || []).slice(0, 4).map((a: any) => a.texto).join(' | ')}` : '',
     (extras.lentes || []).length ? `Conselho das 5 lentes (peso · papel · regra): ${(extras.lentes || []).map((l: any) => `${l.nome} ${l.peso}% · ${String(l.papel ?? '').slice(0, 60)} · ${String(l.regra ?? '').slice(0, 110)}`).join(' | ')}` : '',
     (extras.regras || []).length ? `Regras: ${(extras.regras || []).slice(0, 8).map(r => String(r).split(/\. |: | — /)[0].slice(0, 90)).join(' | ')}` : '',
-    e ? `Estratégia: ${String(e.objetivo ?? '').slice(0, 160)}. Decisões: ${(e.decisoes || []).slice(-2).map((d: any) => `${d.data}: ${String(d.texto).split(/\. |: /)[0].slice(0, 100)}`).join(' | ')}. Roteiro: ${idx < 0 ? 'concluído' : `mês ${idx + 1} (meta ${rot![idx].meta_patrimonio}, renda ${rot![idx].meta_renda})`}.` : '',
+    e ? `Estratégia: ${String(e.objetivo ?? '').slice(0, 160)}. Decisões: ${(e.decisoes || []).slice(-2).map((d: any) => `${d.data}: ${String(d.texto).split(/\. |: /)[0].slice(0, 100)}`).join(' | ')}. ` : '',
+    rot.length ? `Roteiro calculado (aporte ${s.roteiro.aporte_mensal}/mês, preços de hoje, proventos reinvestidos): ${rot.filter((_r: any, i: number) => [0, 2, 5, 11].includes(i)).map((r: any) => `${r.rotulo} ${r.compras} → patrimônio ${r.meta_patrimonio}, renda ${r.meta_renda}`).join(' | ')}.` : '',
     ult.length ? `Últimos lançamentos: ${ult.map((m: any) => `${m.data} ${m.tipo}${m.anulado ? '(anulado)' : ''} ${m.ticker ?? ''} ${m.qtd ?? ''} ${m.preco ?? m.valor ?? ''}`.replace(/\s+/g, ' ').trim()).join('; ')}` : '',
   ].filter(Boolean).join('\n');
 }
