@@ -12,7 +12,7 @@ import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
 import { VOZES_MASCULINAS } from './fala.ts';
-import { buscarNotas, blocoCerebro, anotarDiario, agoraLisboa, entradaConversa, entradaLancamento, notaValida, textoBusca, PASTA } from './cerebro.ts';
+import { buscarNotas, blocoCerebro, anotarDiario, agoraLisboa, entradaConversa, entradaLancamento, notaValida, textoBusca, cofreLigado, PASTA } from './cerebro.ts';
 import { refreshQuotes, liveRefresh, emPregao, pregao, INDICES, fetchQuote, atualizarDadosMercado } from './market';
 import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed';
 
@@ -208,7 +208,7 @@ async function auditoriaBanco(env: Env, forcar = false) {
           .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, lote.lancamentos[k].estimado ? 1 : 0, m.nota ?? null).first<{ id: number }>();
         if (ins?.id) ids.push(ins.id);
         if (m.ticker) await env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(m.ticker, m.ticker).run();
-        if (await cerebroAtivo(env)) await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'automatico')).catch(() => null);
+        await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'automatico')).catch(() => null);
       }
       log.unshift({ em: Date.now(), dia: hoje, texto: lote.texto, ids, assinatura: assinatura(lote), estimado: lote.lancamentos.some(x => x.estimado) });
       await audit(env, 'lancamento_automatico', { ids, texto: lote.texto });
@@ -243,10 +243,6 @@ async function desfazerAuto(env: Env, em: number) {
   return { ok: true, anulados: lote.ids.length };
 }
 
-/** O cérebro (Obsidian) só recebe escrita depois que o app do PC sincronizou pela primeira vez. */
-async function cerebroAtivo(env: Env) {
-  return !!(await env.DB.prepare(`SELECT 1 FROM cerebro_notas LIMIT 1`).first().catch(() => null));
-}
 
 async function gravar(env: Env, m: Movement, origem: 'manual' | 'ia_confirmada') {
   const ins = await env.DB.prepare(
@@ -258,7 +254,7 @@ async function gravar(env: Env, m: Movement, origem: 'manual' | 'ia_confirmada')
     await refreshQuotes(env.DB, [m.ticker], env.BRAPI_TOKEN).catch(() => null);
   }
   await audit(env, origem === 'manual' ? 'lancamento_gravado' : 'lancamento_ia_confirmado', { id: ins?.id, ...m });
-  if (await cerebroAtivo(env)) await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, origem)).catch(() => null);
+  await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, origem)).catch(() => null);
   return ins?.id;
 }
 
@@ -397,7 +393,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       await refreshQuotes(env.DB, [t], env.BRAPI_TOKEN).catch(() => null);
     }
     await audit(env, 'lancamento_gravado', { id: ins?.id, ...m });
-    if (await cerebroAtivo(env)) await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'manual')).catch(() => null);
+    await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'manual')).catch(() => null);
     return json({ ok: true, id: ins?.id, efeito });
   }
 
@@ -464,7 +460,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     let notasUsadas: { titulo: string; caminho: string }[] = [];
     const registrar = async (r: { texto: string; provedor: string; modelo: string; ferramentas: any[]; propostas: number[]; fontes: any[]; uso: { entrada: number; saida: number } }, extra: { local?: boolean; cache?: boolean } = {}) => {
       const meta = { provedor: r.provedor, modelo: r.modelo, ferramentas: r.ferramentas, propostas: r.propostas, fontes: r.fontes, uso: r.uso, ...(notasUsadas.length ? { notas: notasUsadas } : {}), ...extra };
-      if (r.texto && await cerebroAtivo(env)) await anotarDiario(env.DB, entradaConversa(agoraLisboa().hora, texto, r.texto)).catch(() => null);
+      if (r.texto) await anotarDiario(env.DB, entradaConversa(agoraLisboa().hora, texto, r.texto)).catch(() => null);
       await env.DB.batch([
         env.DB.prepare(`INSERT INTO conversa (papel, texto) VALUES ('usuario', ?)`).bind(texto),
         env.DB.prepare(`INSERT INTO conversa (papel, texto, meta) VALUES ('manuel', ?, ?)`).bind(r.texto || '(sem texto)', JSON.stringify(meta)),
@@ -657,12 +653,19 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/api/cerebro/status' && req.method === 'GET') {
     const n = await env.DB.prepare(`SELECT COUNT(*) AS n, MAX(recebido_em) AS ultima FROM cerebro_notas`).first<{ n: number; ultima: number | null }>();
     const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM cerebro_saida WHERE entregue_em IS NULL`).first<{ n: number }>();
-    return json({ notas: n?.n ?? 0, ultima_sync: n?.ultima ?? null, pendentes: p?.n ?? 0, pasta: PASTA });
+    const m = await env.DB.prepare(`SELECT COUNT(*) AS n FROM cerebro_notas WHERE caminho LIKE ?`).bind(`${PASTA}/%`).first<{ n: number }>();
+    return json({ notas: n?.n ?? 0, memoria: m?.n ?? 0, cofre: (n?.n ?? 0) - (m?.n ?? 0), cofre_ligado: await cofreLigado(env.DB), ultima_sync: n?.ultima ?? null, pendentes: p?.n ?? 0, pasta: PASTA });
   }
   if (path === '/api/cerebro/notas' && req.method === 'POST') {
     const b: any = await req.json().catch(() => ({}));
     const notas = (Array.isArray(b.notas) ? b.notas : []).slice(0, 200).map(notaValida).filter(Boolean) as ReturnType<typeof notaValida>[];
     const agora = Date.now();
+    // primeira sincronização do cofre: a memória que o Manuel já escreveu na nuvem vai inteira para o Obsidian
+    if (!(await cofreLigado(env.DB))) {
+      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('cofre_ligado', ?)`).bind(JSON.stringify(agora)).run();
+      const proprias = (await env.DB.prepare(`SELECT caminho, conteudo FROM cerebro_notas WHERE caminho LIKE ?`).bind(`${PASTA}/%`).all<any>()).results;
+      for (const n of proprias) await env.DB.prepare(`INSERT INTO cerebro_saida (caminho, conteudo, modo, criado_em) VALUES (?, ?, 'criar', ?)`).bind(n.caminho, n.conteudo, agora).run();
+    }
     const ops = notas.map(n => env.DB.prepare(`INSERT OR REPLACE INTO cerebro_notas (caminho, titulo, conteudo, busca, tags, mtime, recebido_em) VALUES (?, ?, ?, ?, ?, ?, ?)`)
       .bind(n!.caminho, n!.titulo, n!.conteudo, textoBusca(n!), n!.tags ?? null, n!.mtime ?? null, agora));
     for (let i = 0; i < ops.length; i += 50) await env.DB.batch(ops.slice(i, i + 50));
@@ -670,7 +673,8 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (Array.isArray(b.todos)) {   // lista completa do cofre: o que sumiu de lá sai do índice
       const vivos = new Set(b.todos.map((c: any) => String(c).replace(/\\/g, '/')));
       const tem = (await env.DB.prepare(`SELECT caminho FROM cerebro_notas`).all<{ caminho: string }>()).results;
-      const mortos = tem.filter(x => !vivos.has(x.caminho)).map(x => x.caminho);
+      // a memória do próprio Manuel (pasta INSA Command) nunca sai por não estar no cofre: pode ainda não ter sido entregue
+      const mortos = tem.filter(x => !vivos.has(x.caminho) && !x.caminho.startsWith(`${PASTA}/`)).map(x => x.caminho);
       for (let i = 0; i < mortos.length; i += 50) await env.DB.batch(mortos.slice(i, i + 50).map(c => env.DB.prepare(`DELETE FROM cerebro_notas WHERE caminho = ?`).bind(c)));
       removidas = mortos.length;
     }

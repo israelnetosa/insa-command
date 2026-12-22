@@ -57,3 +57,20 @@ test('ponte do PC: lê só .md do cofre, ignora .obsidian, escreve só dentro de
   assert.ok(!existsSync(join(raiz, '..', 'fora.md')));
   assert.match(await readFile(join(raiz, 'Teses', 'BTLG11.md'), 'utf8'), /Tese #longo-prazo$/);   // nota do Comandante intacta
 });
+
+test('memória na nuvem: o diário vai para o índice mesmo sem Obsidian; com cofre ligado, também para a fila do PC', async () => {
+  const { anotarDiario } = await import('../src/cerebro.ts');
+  const notas = new Map<string, string>(); const saida: string[] = []; let cofre = false;
+  const db: any = { prepare: (sql: string) => ({ bind: (...a: any[]) => ({
+    first: async () => sql.includes('cerebro_notas') ? (notas.has(a[0]) ? { conteudo: notas.get(a[0]) } : null) : (cofre ? { 1: 1 } : null),
+    run: async () => { if (sql.startsWith('INSERT OR REPLACE INTO cerebro_notas')) notas.set(a[0], a[2]); if (sql.startsWith('INSERT INTO cerebro_saida')) saida.push(a[1]); } }),
+    first: async () => (cofre ? { 1: 1 } : null) }) };
+  const d = new Date(Date.UTC(2027, 0, 5, 12));
+  await anotarDiario(db, '\n## 12:00 · Conversa\nprimeira\n', d);
+  await anotarDiario(db, '\n## 12:05 · Conversa\nsegunda\n', d);
+  const c = notas.get('INSA Command/Diário/2027-01-05.md')!;
+  assert.match(c, /Diário do Manuel · 05\/01\/2027/); assert.match(c, /primeira[\s\S]*segunda/);
+  assert.equal(saida.length, 0);
+  cofre = true; await anotarDiario(db, '\n## 12:10 · Conversa\nterceira\n', d);
+  assert.equal(saida.length, 1);
+});

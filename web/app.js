@@ -848,7 +848,7 @@ function ajustes() {
         <div id="cli-res"></div></div>`}
       ${DESK ? '' : `<div class="card" id="acesso-card"><h2>Formas de entrar</h2><p class="muted">Para entrar num aparelho novo sem pedir código: conta Google ou passkey (Face ID, digital, Windows Hello).</p>
         <p id="acesso-st" class="faint">Carregando…</p><div class="actions"><div id="acesso-google" class="g-google"></div><button class="btn ghost" id="acesso-pk" ${temPasskey() ? '' : 'disabled'}>Criar passkey neste aparelho</button></div></div>`}
-      <div class="card" id="cerebro-card"><h2>Cérebro · Obsidian</h2><p class="muted">O Manuel lê as notas do seu cofre (teses, estudos, regras) para responder, escreve o diário do dia em <b>INSA Command/Diário</b> e usa esse diário como memória de longo prazo. O cofre fica no seu PC; a nuvem guarda só um índice das notas, só para o Manuel.</p>
+      <div class="card" id="cerebro-card"><h2>Cérebro do Manuel</h2><p class="muted">A memória de longo prazo já funciona na nuvem: conversas, decisões e lançamentos viram o diário do dia, e o Manuel consulta esse diário para responder. <b>Obsidian é opcional:</b> no app do PC, escolha a pasta do seu cofre para o Manuel ler também as suas notas (teses, estudos) e receber o diário em <b>INSA Command/Diário</b>.</p>
         <p id="cerebro-st" class="faint">Carregando…</p>
         <div class="actions">${temCofreNoAparelho() ? '<button class="btn ghost" id="cerebro-pasta">Escolher pasta do cofre</button><button class="btn ghost" id="cerebro-sync">Sincronizar agora</button>' : ''}</div></div>
       <div class="card"><h2>Backup</h2><p class="muted">${DESK ? 'Seus dados ficam só neste computador. Faça cópias regulares.' : 'Exporta todo o razão, ativos e configuração em JSON.'}</p><div class="actions"><button class="btn ghost" id="exp">Exportar JSON</button>${DESK ? '<button class="btn ghost" id="dbbak">Copiar banco completo</button><button class="btn ghost" id="dbdir">Abrir pasta de dados</button>' : ''}</div></div>
@@ -984,10 +984,10 @@ function ajustes() {
       const st = await api('/api/cerebro/status');
       const local = temCofreNoAparelho() ? await (window.insaShell?.cerebro ?? window.insaDesktop?.cerebro).status().catch(() => null) : null;
       const quando = st.ultima_sync ? new Date(st.ultima_sync).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : 'nunca';
-      el.innerHTML = (temCofreNoAparelho()
-        ? (local?.pasta ? `Cofre: <b>${esc(local.pasta)}</b>${local.obsidian ? '' : ' <span class="tag espera">sem pasta .obsidian: confira se é o cofre certo</span>'}<br>` : 'Nenhum cofre escolhido neste PC.<br>')
-        : 'O cofre é lido pelo app do PC; aqui o Manuel usa o índice enviado por ele.<br>')
-        + `${st.notas} notas no índice · última sincronização: ${quando}${st.pendentes ? ` · ${st.pendentes} anotações esperando o PC` : ''}${extra ? '<br>' + extra : ''}`;
+      const cofre = st.cofre_ligado
+        ? `Obsidian ligado: ${st.cofre} nota${st.cofre === 1 ? '' : 's'} do cofre · última sincronização ${quando}${st.pendentes ? ` · ${st.pendentes} anotaç${st.pendentes === 1 ? 'ão' : 'ões'} esperando o PC` : ''}`
+        : (temCofreNoAparelho() ? (local?.pasta ? `Cofre escolhido: <b>${esc(local.pasta)}</b>, sincronize para ligar.` : 'Obsidian não ligado (opcional): escolha a pasta do cofre abaixo.') : 'Obsidian não ligado (opcional): ligue pelo app do PC.');
+      el.innerHTML = `Memória na nuvem: <b>${st.memoria}</b> dia${st.memoria === 1 ? '' : 's'} de diário<br>${cofre}${local?.pasta && !local.obsidian ? ' <span class="tag espera">sem pasta .obsidian: confira se é o cofre certo</span>' : ''}${extra ? '<br>' + extra : ''}`;
     } catch (e) { el.textContent = 'Cérebro indisponível: ' + e.message; }
   };
   cerebroStatus();

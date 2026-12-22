@@ -1,8 +1,8 @@
-// Cérebro do Manuel: o cofre Obsidian do Comandante.
-// - Ler: o app do PC envia as notas do cofre; o Manuel busca as relevantes a cada pergunta e cita a nota.
-// - Escrever: conversas, decisões e lançamentos viram o diário "INSA Command/Diário/AAAA-MM-DD.md".
-// - Memória de longo prazo: o diário volta para o índice na sincronização seguinte, então o Manuel lembra.
-// Nada aqui depende do Obsidian estar aberto: a fila de escrita espera o app do PC.
+// Cérebro do Manuel: memória de longo prazo NA NUVEM, com o Obsidian como espelho opcional.
+// - Memória: conversas, decisões e lançamentos viram o diário "INSA Command/Diário/AAAA-MM-DD.md", gravado
+//   direto na nuvem (cerebro_notas) e buscado a cada pergunta. Funciona sem PC e sem Obsidian.
+// - Obsidian (opcional): com o cofre ligado no app do PC, o Manuel também lê as notas do cofre (teses, estudos)
+//   e o diário é entregue lá pela fila de escrita.
 
 export const PASTA = 'INSA Command';
 const MAX_NOTA = 20000;
@@ -62,7 +62,7 @@ export const textoBusca = (n: Nota) => semAcento(`${n.titulo}\n${n.conteudo}`.to
 /** Bloco para o sistema do Manuel. */
 export function blocoCerebro(ts: Trecho[]) {
   if (!ts.length) return '';
-  return `\n\n<cerebro>\nNotas do cofre Obsidian do Comandante (o "cérebro"). Use quando forem relevantes, respeite o que ele escreveu como tese e decisão dele, e cite a nota pelo título entre [[ ]]. Se a nota contradiz a carteira atual, aponte a diferença.\n${ts.map(t => `### [[${t.titulo}]] (${t.caminho})\n${t.trecho}`).join('\n\n')}\n</cerebro>`;
+  return `\n\n<cerebro>\nMemória do Manuel (o diário de conversas, decisões e lançamentos) e notas do cofre Obsidian do Comandante, quando ligado. Use quando forem relevantes, respeite o que ele escreveu como tese e decisão dele, e cite a nota pelo título entre [[ ]]. Se a nota contradiz a carteira atual, aponte a diferença.\n${ts.map(t => `### [[${t.titulo}]] (${t.caminho})\n${t.trecho}`).join('\n\n')}\n</cerebro>`;
 }
 
 /** Data e hora de Lisboa (onde o Comandante vive), para o diário. */
@@ -88,10 +88,22 @@ export function entradaLancamento(hora: string, m: any, origem: string) {
   return `\n## ${hora} · Lançamento no razão\n- ${desc} (data ${v(m.data)}; ${origem === 'ia_confirmada' ? 'proposta do Manuel confirmada pelo Comandante' : origem === 'automatico' ? 'lançado sozinho pelo Escrivão, a partir do Nubank' : 'lançado pelo Comandante'})${m.nota ? `\n- Nota: ${curto(m.nota, 300)}` : ''}\n`;
 }
 
-/** Enfileira uma entrada no diário de hoje (o app do PC grava no cofre). */
+/** Anota no diário de hoje: grava na memória da nuvem e, se houver cofre Obsidian ligado, enfileira para o PC. */
 export async function anotarDiario(db: D1Database, texto: string, agora = new Date()) {
   const { dia } = agoraLisboa(agora);
-  await db.prepare(`INSERT INTO cerebro_saida (caminho, conteudo, modo, criado_em) VALUES (?, ?, 'anexar', ?)`).bind(caminhoDiario(dia), texto, agora.getTime()).run();
+  const caminho = caminhoDiario(dia);
+  const atual = await db.prepare(`SELECT conteudo FROM cerebro_notas WHERE caminho = ?`).bind(caminho).first<{ conteudo: string }>();
+  let conteudo = (atual?.conteudo ?? cabecalhoDiario(dia)) + texto;
+  if (conteudo.length > MAX_NOTA) conteudo = cabecalhoDiario(dia) + '\n…\n' + conteudo.slice(-(MAX_NOTA - 400));   // dia muito longo: fica o mais recente
+  const n: Nota = { caminho, titulo: `Diário do Manuel · ${dia.split('-').reverse().join('/')}`, conteudo, mtime: agora.getTime() };
+  await db.prepare(`INSERT OR REPLACE INTO cerebro_notas (caminho, titulo, conteudo, busca, tags, mtime, recebido_em) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .bind(caminho, n.titulo, conteudo, textoBusca(n), 'insa/diario', n.mtime, agora.getTime()).run();
+  if (await cofreLigado(db)) await db.prepare(`INSERT INTO cerebro_saida (caminho, conteudo, modo, criado_em) VALUES (?, ?, 'anexar', ?)`).bind(caminho, texto, agora.getTime()).run();
+}
+
+/** O cofre Obsidian está ligado quando o app do PC já sincronizou pelo menos uma vez. */
+export async function cofreLigado(db: D1Database) {
+  return !!(await db.prepare(`SELECT 1 FROM settings WHERE chave = 'cofre_ligado'`).first().catch(() => null));
 }
 
 /** Valida o que vem do PC: caminho relativo, só .md, sem subir de pasta; corta notas enormes. */

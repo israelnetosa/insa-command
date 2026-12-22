@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.0 · 22/12/2026
+- **Memória do Manuel na nuvem**: conversas, decisões e lançamentos viram o diário do dia direto na nuvem e o Manuel consulta esse diário em toda pergunta. Funciona no celular, sem PC e sem Obsidian, para o dono e para os clientes.
+- **Obsidian vira opcional**: com o cofre ligado no app do PC, o Manuel também lê as notas do cofre e o diário é entregue lá. Na primeira sincronização, toda a memória já escrita vai para o cofre; a memória do Manuel nunca é apagada por ainda não estar no cofre.
+- Ajustes mostra "Memória na nuvem" e o estado do Obsidian separadamente.
+
 ## 2.44.3 · 22/12/2026
 - Fases e regras · Projeção dos marcos refeita pela estratégia de aporte crescente (com a estratégia, conservador, otimista e aporte parado), sem o "aporte de R$ 500" antigo e com os cabeçalhos legíveis.
 - A ordem do mês no Cockpit passa a usar o aporte-alvo do ano (o aporte mínimo dos Ajustes vira só o piso). O prazo do próximo marco no Cockpit e os cenários da Estratégia seguem a mesma conta.
