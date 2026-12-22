@@ -602,7 +602,13 @@ function registrar(params) {
           <span>Preço médio</span><span class="num">${brl(po.preco_medio.antes)}</span><span class="num">${brl(po.preco_medio.depois)}</span>` : ''}
           ${po?.realizado ? `<span>Realizado</span><span></span><span class="num ${sign(po.realizado)}">${brl(po.realizado)}</span>` : ''}
         </div>${ef.avisos.map(a => `<div class="alert atencao">${esc(a)}</div>`).join('')}
-        <div class="actions"><button class="btn" id="ok">Confirmar e gravar</button><button class="btn ghost" id="cancel">Corrigir</button></div></section>`;
+        ${tipo === 'ajuste_caixa' && Number(body.valor) > 20 ? `<div class="alert atencao">Entrada de ${brl(Number(body.valor))} como ajuste de caixa. Se foi dinheiro que você depositou, lance como <b>aporte</b>: ajuste não conta no seu ritmo real nem nas projeções.</div>` : ''}
+        <div class="actions">${tipo === 'ajuste_caixa' && Number(body.valor) > 20 ? '<button class="btn" id="comoaporte">Foi um aporte: lançar como aporte</button><button class="btn ghost" id="ok">É acerto de caixa: gravar ajuste</button>' : '<button class="btn" id="ok">Confirmar e gravar</button>'}<button class="btn ghost" id="cancel">Corrigir</button></div></section>`;
+      document.getElementById('comoaporte')?.addEventListener('click', async (ev) => {
+        ev.target.disabled = true;
+        try { await api('/api/movements', { method: 'POST', body: { ...body, tipo: 'aporte', confirmado: true } }); toast('Lançado como aporte.'); await load(); route('cockpit'); }
+        catch (err) { toast(err.message); ev.target.disabled = false; }
+      });
       document.getElementById('cancel').onclick = () => { document.getElementById('prev').innerHTML = ''; };
       document.getElementById('ok').onclick = async (ev) => {
         ev.target.disabled = true;
@@ -723,6 +729,7 @@ async function ligarBanco() {
       out.innerHTML = `<div>Conexão: ${esc(c.conexao?.banco || c.conexao?.status || '—')} · atualizado ${esc(c.conexao?.atualizado_em || '—')}</div>`
         + (linhas.length ? `<table style="margin-top:6px"><thead><tr><th>Ativo</th><th>App</th><th>Banco</th><th>Situação</th></tr></thead><tbody>${linhas.map(l => `<tr><td class="tk">${esc(l.ticker)}</td><td>${l.app ? `${nf(l.app.qtd)} · PM ${brl(l.app.pm)}` : '—'}</td><td>${l.banco ? `${nf(l.banco.qtd)} · PM ${l.banco.pm != null ? brl(l.banco.pm) : '—'}` : '—'}</td><td>${{ so_no_banco: 'só no banco', so_no_app: 'só no app', quantidade: 'quantidade', preco_medio: 'preço médio' }[l.status] || l.status}</td></tr>`).join('')}</tbody></table>`
           : '<div>Posições batem com o banco.</div>')
+        + (c.renda_fixa ? `<div style="margin-top:6px">Renda fixa: app ${brl(c.renda_fixa.app)} · banco ${brl(c.renda_fixa.banco)} · ${c.renda_fixa.status === 'ok' ? 'confere' : `<b class="neg">diferença de ${brl(c.renda_fixa.diferenca)}</b> (o app mostra a renda fixa a custo; acima de R$ 1, confira os CDBs no extrato)`}</div>` : '')
         + `<details style="margin-top:6px"><summary>Dados brutos da conferência</summary><pre style="white-space:pre-wrap;font-size:11px">${esc(JSON.stringify(c, null, 1).slice(0, 6000))}</pre></details>`;
     } catch (e) { out.textContent = e.message; }
   };

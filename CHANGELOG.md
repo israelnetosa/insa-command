@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.39.0 — Controles do fechamento de dezembro
+- Conferência com o banco compara o total da renda fixa (app × CDBs/títulos) e conta diferença acima de R$ 1 como divergência.
+- Ajuste de caixa positivo acima de R$ 20 pergunta se foi aporte e oferece lançar como aporte (ajuste não entra no ritmo real); o Manuel propõe depósito sempre como aporte.
+- Aviso de provento pago pela empresa (data de pagamento da B3) e ainda não registrado no razão.
+- Base de proventos: quem paga um mensal pequeno e um grande anual (ITUB4) usa a média de 24 meses; brapi guarda a data de pagamento.
+
 ## 2.38.0 — Dados de mercado reais e Mesa de Oportunidades
 - Todo dia, depois do pregão: proventos reais de 12 meses por cota (Yahoo, eventos de dividendos), regularidade, meses pagos, última data-com, máxima e mínima de 52 semanas. Substituem as estimativas de outubro: renda estimada, DY, teto Bazin (6%), zona ataque/espera, Magic Number e roteiro passam a usar dados reais.
 - Mesa de Oportunidades no QG: as 5 lentes (Buffett/Barsi 30, Salomão 20, Dalio 20, J.P. Morgan 20, Simons 10) sobre cada ativo, nota 0–100, motivos, próxima data-com estimada; elegíveis primeiro, os de fora com o motivo (bloco congelado, fora do núcleo, capital de risco). Marca o ativo da ordem do mês.

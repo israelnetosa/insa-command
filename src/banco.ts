@@ -80,7 +80,7 @@ export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
 }
 
 /** Compara as posições do app com as do banco, por ticker. Tolerância de 1 centavo no preço médio. */
-export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: number; custo: number }[], banco: Awaited<ReturnType<typeof lerBanco>>) {
+export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: number; custo: number }[], banco: Awaited<ReturnType<typeof lerBanco>>, rfApp?: number) {
   const B = new Map<string, any>();
   for (const i of banco.investimentos) if (i.ticker) {
     const a = B.get(i.ticker);
@@ -95,7 +95,12 @@ export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: n
     const status = !p ? 'so_no_banco' : !b ? 'so_no_app' : Math.abs(difQtd) > 1e-6 ? 'quantidade' : difPm != null && Math.abs(difPm) > 0.01 ? 'preco_medio' : 'ok';
     return { ticker: t, app: p ? { qtd: p.qtd, pm: p.preco_medio } : null, banco: b ? { qtd: b.quantidade, pm: pmBanco, cotacao: b.cotacao, saldo: b.saldo } : null, dif_qtd: difQtd, dif_pm: difPm, status };
   });
-  return { linhas, divergencias: linhas.filter(l => l.status !== 'ok').length, sem_ticker: banco.investimentos.filter(i => !i.ticker).map(i => ({ nome: i.nome, tipo: i.tipo, saldo: i.saldo })) };
+  // renda fixa: o total do app (a custo) contra a soma dos CDBs/títulos do banco; acima de R$ 1 é divergência
+  const rfBanco = Math.round(banco.investimentos.filter(i => !i.ticker && /FIXED_INCOME|CDB|TESOURO|LCI|LCA/i.test(`${i.tipo} ${i.nome}`)).reduce((s0, i) => s0 + (Number(i.saldo) || 0), 0) * 100) / 100;
+  const renda_fixa = rfApp == null ? null : { app: Math.round(rfApp * 100) / 100, banco: rfBanco, diferenca: Math.round((rfApp - rfBanco) * 100) / 100,
+    status: Math.abs(rfApp - rfBanco) <= 1 ? 'ok' : 'divergente' };
+  return { linhas, renda_fixa, divergencias: linhas.filter(l => l.status !== 'ok').length + (renda_fixa?.status === 'divergente' ? 1 : 0),
+    sem_ticker: banco.investimentos.filter(i => !i.ticker).map(i => ({ nome: i.nome, tipo: i.tipo, saldo: i.saldo })) };
 }
 
 /** Token de uso único para o widget Pluggy Connect (o usuário conecta o banco dentro do app). */

@@ -138,7 +138,7 @@ export async function liveRefresh(db: D1Database, tickers: string[], maxAgeMs: n
 // ───────── dados de mercado (diário): proventos de 12 meses, regularidade, datas-com, range de 52 semanas ─────────
 export interface DadosAtivo {
   ticker: string; fonte: string; preco: number; hi52: number | null; lo52: number | null;
-  proventos: { data: string; valor: number }[];   // data-com (ex-date), R$ por cota
+  proventos: { data: string; valor: number; pagamento?: string }[];   // data-com (ex-date), R$ por cota, data de pagamento (brapi)
   div_12m: number; pagamentos_12m: number; meses_pagos: number[]; mensal: boolean;
   ultima_data_com: string | null; ultimo_provento: number | null;
 }
@@ -149,20 +149,27 @@ export interface DadosAtivo {
  * (método de Bazin: um dividendo anual que caiu dias fora da janela de 12 meses não zera o ativo).
  * Função pura (testável).
  */
-export function resumirHistorico(ticker: string, preco: number, closes: number[], eventos: { t: number; valor: number }[], fonte: string, agora = Date.now()): DadosAtivo {
+export function resumirHistorico(ticker: string, preco: number, closes: number[], eventos: { t: number; valor: number; pag?: number }[], fonte: string, agora = Date.now()): DadosAtivo {
   const ok = eventos.filter(e => e.t <= agora + 864e5 && e.valor > 0).sort((a, b) => a.t - b.t);   // sem anúncios futuros
   const em = (dias: number) => ok.filter(e => e.t >= agora - dias * 864e5);
-  const fmt = (e: { t: number; valor: number }) => ({ data: new Date(e.t).toISOString().slice(0, 10), valor: Math.round(e.valor * 1e6) / 1e6 });
+  const fmt = (e: { t: number; valor: number; pag?: number }) => ({ data: new Date(e.t).toISOString().slice(0, 10), valor: Math.round(e.valor * 1e6) / 1e6,
+    ...(e.pag && Number.isFinite(e.pag) ? { pagamento: new Date(e.pag).toISOString().slice(0, 10) } : {}) });
   const prov = em(365).map(fmt);
   const meses = [...new Set(prov.map(p => Number(p.data.slice(5, 7))))].sort((a, b) => a - b);
   const mensal = meses.length >= 10;
   const soma = (xs: { valor: number }[]) => xs.reduce((s, p) => s + p.valor, 0);
   const tem2anos = ok.length && ok[0].t <= agora - 540 * 864e5;
-  const base = mensal || !tem2anos ? soma(prov) : soma(em(730)) / 2;
+  // mensal "puro" (FIIs) usa 12 meses; quem paga um grande provento anual além do mensal (ITUB4: JCP mensal pequeno +
+  // dividendo de dezembro) usa a média de 24 meses, senão o dividendo grande some da conta por dias
+  const v24 = em(730).map(e => e.valor).sort((a, b) => a - b);
+  const mediana = v24.length ? v24[Math.floor(v24.length / 2)] : 0;
+  const temExtra = v24.length > 0 && v24[v24.length - 1] > mediana * 3;
+  const usa24 = tem2anos && (!mensal || temExtra);
+  const base = usa24 ? soma(em(730)) / 2 : soma(prov);
   const vals = closes.filter(x => typeof x === 'number' && x > 0).slice(-252);
   const ult = prov[prov.length - 1] ?? (ok.length ? fmt(ok[ok.length - 1]) : undefined);
   return {
-    ticker, fonte: mensal || !tem2anos ? fonte : `${fonte}; base: média anual de 24 meses`, preco,
+    ticker, fonte: usa24 ? `${fonte}; base: média anual de 24 meses` : fonte, preco,
     hi52: vals.length ? Math.max(...vals, preco) : null, lo52: vals.length ? Math.min(...vals, preco) : null,
     proventos: prov, div_12m: Math.round(base * 1e4) / 1e4,
     pagamentos_12m: prov.length, meses_pagos: meses, mensal,
@@ -171,13 +178,13 @@ export function resumirHistorico(ticker: string, preco: number, closes: number[]
 }
 
 /** Proventos oficiais da B3 pela brapi (dividendos e JCP, com data-com). null se a fonte não responder. */
-export async function proventosBrapi(ticker: string, token?: string): Promise<{ t: number; valor: number }[] | null> {
+export async function proventosBrapi(ticker: string, token?: string): Promise<{ t: number; valor: number; pag?: number }[] | null> {
   if (!token) return null;
   const r = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?dividends=true`, { headers: { ...UA, Authorization: `Bearer ${token}` } });
   if (!r.ok) return null;
   const cash: any[] = ((await r.json()) as any)?.results?.[0]?.dividendsData?.cashDividends;
   if (!Array.isArray(cash)) return null;
-  return cash.map(c => ({ t: Date.parse(c.lastDatePrior ?? c.approvedOn ?? c.paymentDate), valor: Number(c.rate) }))
+  return cash.map(c => ({ t: Date.parse(c.lastDatePrior ?? c.approvedOn ?? c.paymentDate), valor: Number(c.rate), pag: c.paymentDate ? Date.parse(c.paymentDate) : undefined }))
     .filter(e => Number.isFinite(e.t) && e.valor > 0);
 }
 
