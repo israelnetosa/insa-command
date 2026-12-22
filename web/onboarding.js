@@ -24,7 +24,7 @@ export function passosOnboarding(nome) {
   const n = nome || 'Comandante';
   return [
     { id: 'ola', titulo: `Olá, ${n}.`, fala: `Olá, ${n}. Eu sou o Manuel, o seu mentor financeiro aqui no INSA Command. Eu e a equipe do QG fazemos o trabalho pesado: estudamos o mercado, montamos a sua carteira com método e dizemos, todo mês, o que comprar e porquê. Você decide e executa. Em uns sete minutos deixamos tudo pronto.` },
-    { id: 'conta', titulo: 'Crie o seu acesso', fala: `Primeiro, o seu acesso. O convite vale uma vez só, então escolha agora como vai entrar daqui em diante. Pode ser com a Apple, com o Google, com o seu e-mail ou com o Face ID e a digital deste aparelho. Escolha pelo menos um; dois é ainda melhor.` },
+    { id: 'conta', titulo: 'Crie o seu acesso', fala: `Escolha como vai entrar daqui em diante. Um toque e pronto.` },
     { id: 'termos', titulo: 'Como eu trabalho', fala: `Antes de tudo, o combinado entre nós. Eu organizo, calculo e ensino. Eu nunca envio ordens à corretora e nunca movo o seu dinheiro. As sugestões seguem um método com travas de segurança, mas a decisão é sempre sua. Se estiver de acordo, marque o aceite e seguimos.` },
     { id: 'ritmo', titulo: 'O seu ritmo', fala: `Agora, o seu ritmo. Quanto você consegue investir, no mínimo, todo mês? E qual renda mensal em dividendos é a sua meta? Não precisa ser perfeito: a meta é a bússola, e o hábito é o motor. Repare no exemplo ao lado: é a bola de neve.` },
     { id: 'carteira', titulo: 'A sua carteira', fala: `Agora, a carteira. Se você já investe, mostre-me o que tem e eu coloco cada ativo no bloco certo do método. Se está começando do zero, melhor ainda: eu e o QG montamos o seu núcleo inicial com os dados de hoje e mostramos o primeiro aporte, passo a passo.` },
@@ -117,13 +117,16 @@ export function boasVindas(ctx) {
           <li><b>Definir o seu ritmo</b>: quanto investe por mês e a meta de renda.</li><li><b>Montar a carteira</b>: a sua atual ou, do zero, o núcleo que o QG escolhe.</li>
           <li><b>Instalar</b> no celular e no computador.</li></ol>
           <p class="faint">Tenha à mão: o app da corretora (se já investe) e uma ideia de quanto pode investir por mês.</p></div>`;
-      case 'conta': return `<div class="ob-contas">
-          <div class="card"><h3>Apple</h3><p class="faint">No iPhone, iPad ou Mac: confirma com Face ID e pode esconder o seu e-mail.</p><div id="ob-apple"><span class="faint">Carregando…</span></div><p class="ob-ok" id="ob-apple-ok"></p></div>
-          <div class="card"><h3>Google</h3><p class="faint">Entre em qualquer aparelho com a sua conta Google.</p><div id="ob-google" class="g-google"><span class="faint">Carregando…</span></div><p class="ob-ok" id="ob-google-ok"></p></div>
-          <div class="card"><h3>E-mail</h3><p class="faint">Mandamos um código de 6 dígitos para validar. Ex.: <i>voce@gmail.com</i>.</p><div id="ob-email" class="em-caixa"><span class="faint">Carregando…</span></div><p class="ob-ok" id="ob-email-ok"></p></div>
-          <div class="card"><h3>Face ID / digital</h3><p class="faint">Uma passkey guardada neste aparelho (e no iCloud ou no Google, se estiver ativo). Sem senha para lembrar.</p>
-            <button type="button" class="btn ghost" id="ob-pk" ${temPasskey() ? '' : 'disabled'}>${temPasskey() ? 'Criar passkey neste aparelho' : 'Este navegador não suporta passkey'}</button><p class="ob-ok" id="ob-pk-ok"></p></div></div>
-        <p class="faint">Dica: use dois. Exemplo: Apple no iPhone e e-mail para entrar no PC. Em outro aparelho, você também pode entrar com um código de 8 dígitos gerado num aparelho já conectado.</p>`;
+      case 'conta': return `<div class="ob-acesso">
+          <div id="ob-vinc" class="ob-vinc" hidden></div>
+          <div id="ob-apple" class="ob-prov"></div>
+          <div id="ob-google" class="ob-prov g-google"></div>
+          <button type="button" class="linkbtn ob-outras" id="ob-outras">Outras formas: e-mail ou Face ID / digital</button>
+          <div id="ob-outras-box" class="ob-outras-box" hidden>
+            <div id="ob-email" class="em-caixa"></div>
+            <button type="button" class="btn ghost" id="ob-pk" style="width:100%" ${temPasskey() ? '' : 'hidden'}>Usar Face ID / digital deste aparelho</button>
+          </div>
+          <p class="faint ob-acesso-nota">O convite vale uma vez só: sem isto, você não entra de novo.</p></div>`;
       case 'termos': return `<ul class="ob-lista">
           <li><b>Organizo e calculo.</b> Patrimônio, renda, preço médio, travas e ordem de aporte saem do seu razão.</li>
           <li><b>Nunca envio ordens</b> à corretora nem movo dinheiro. Você executa onde investe.</li>
@@ -242,25 +245,32 @@ export function boasVindas(ctx) {
     document.getElementById('ob-vai').onclick = avancar;
     document.querySelectorAll('.ob-corpo input, .ob-corpo select').forEach(el => el.addEventListener('input', () => { erroEl().textContent = ''; }));
     if (p.id === 'conta') {
-      const ok = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; rasc.conta = true; guardar(); erroEl().textContent = ''; };
-      const falha = (e) => { erroEl().textContent = e.message; };
+      const vinc = document.getElementById('ob-vinc'), feitos = new Set();
+      const ok = (rotulo, quem) => {
+        feitos.add(`${rotulo}${quem ? ` · ${quem}` : ''}`); rasc.conta = true; guardar(); erroEl().textContent = '';
+        vinc.hidden = false; vinc.innerHTML = [...feitos].map(x => `<div class="ob-vinc-l">✓ ${esc(x)}</div>`).join('');
+        const vai = document.getElementById('ob-vai'); vai.textContent = 'Continuar'; vai.classList.add('pronto');
+      };
+      const falha = (e) => { if (e.message !== 'Cancelado.') erroEl().textContent = e.message; };
+      const outras = () => { document.getElementById('ob-outras-box').hidden = false; document.getElementById('ob-outras').hidden = true; };
+      document.getElementById('ob-outras').onclick = outras;
       metodos().then(m => {
         metodosDisp = m;
-        if (m.google?.email) ok('ob-google-ok', `✓ Vinculada: ${m.google.email}`);
-        if (m.apple?.email) ok('ob-apple-ok', `✓ Vinculada: ${m.apple.email}`);
-        if (m.email?.email) ok('ob-email-ok', `✓ Validado: ${m.email.email}`);
-        if (m.passkeys) ok('ob-pk-ok', `✓ ${m.passkeys} passkey(s) criada(s)`);
-        const cg = document.getElementById('ob-google'), ca = document.getElementById('ob-apple'), ce = document.getElementById('ob-email');
-        if (cg) { if (!m.google_client_id) cg.closest('.card').remove(); else { cg.innerHTML = ''; botaoGoogle(cg, m.google_client_id, { texto: 'signup_with', aoConcluir: (r) => ok('ob-google-ok', `✓ Vinculada: ${r.email}`), aoFalhar: falha }).catch(e => { cg.innerHTML = `<span class="faint">${esc(e.message)}</span>`; }); } }
-        if (ca) { if (!m.apple_client_id) ca.closest('.card').remove(); else botaoApple(ca, m.apple_client_id, { texto: 'Continuar com a Apple', aoConcluir: (r) => ok('ob-apple-ok', `✓ Vinculada: ${r.email}`), aoFalhar: falha }); }
-        if (ce) { if (!m.email_ativo) ce.closest('.card').remove(); else if (!m.email?.email) blocoEmail(ce, { modo: 'vincular', aoConcluir: (r) => { ce.innerHTML = ''; ok('ob-email-ok', `✓ Validado: ${r.email}`); }, aoFalhar: falha }); else ce.innerHTML = ''; }
-        // sem nenhum método possível (sem provedores e navegador sem passkey), o passo não trava: fica o código de 8 dígitos
+        if (m.apple?.email) ok('Apple', m.apple.email);
+        if (m.google?.email) ok('Google', m.google.email);
+        if (m.email?.email) ok('E-mail', m.email.email);
+        if (m.passkeys) ok('Face ID / digital', `${m.passkeys} aparelho(s)`);
+        const ca = document.getElementById('ob-apple'), cg = document.getElementById('ob-google'), ce = document.getElementById('ob-email');
+        if (m.apple_client_id) botaoApple(ca, m.apple_client_id, { texto: 'Continuar com a Apple', aoConcluir: (r) => ok('Apple', r.email), aoFalhar: falha }); else ca.remove();
+        if (m.google_client_id) botaoGoogle(cg, m.google_client_id, { texto: 'continue_with', aoConcluir: (r) => ok('Google', r.email), aoFalhar: falha }).catch(() => cg.remove()); else cg.remove();
+        if (m.email_ativo && !m.email?.email) blocoEmail(ce, { modo: 'vincular', aoConcluir: (r) => { ce.innerHTML = ''; ok('E-mail', r.email); }, aoFalhar: falha }); else ce.remove();
+        // sem Apple nem Google nesta nuvem: as outras formas já aparecem abertas
+        if (!m.apple_client_id && !m.google_client_id) outras();
         if (!m.google_client_id && !m.apple_client_id && !m.email_ativo && !temPasskey()) metodosDisp = null;
-      }).catch(() => { metodosDisp = null; });
+      }).catch(() => { metodosDisp = null; outras(); });
       document.getElementById('ob-pk')?.addEventListener('click', async (e) => {
         e.target.disabled = true;
-        try { await criarPasskey(); ok('ob-pk-ok', '✓ Passkey criada. Da próxima vez, entre com o Face ID ou a digital.'); }
-        catch (err) { falha(err); } finally { e.target.disabled = false; }
+        try { await criarPasskey(); ok('Face ID / digital', 'este aparelho'); } catch (err) { falha(err); } finally { e.target.disabled = false; }
       });
     }
     if (p.id === 'ritmo') {

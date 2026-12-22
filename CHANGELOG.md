@@ -2,6 +2,9 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.44.1 · 22/12/2026
+- Primeiro acesso: o passo "Crie o seu acesso" ficou objetivo. "Continuar com a Apple" e "Continuar com o Google" em destaque, um embaixo do outro; e-mail e Face ID/digital em "Outras formas". As contas vinculadas aparecem numa faixa verde.
+
 ## 2.44.0 · 22/12/2026
 - **Primeiro acesso refeito**, passo a passo e com exemplos: o que vamos fazer, criar o acesso (obrigatório pelo menos um), termos, ritmo com o exemplo da bola de neve calculado com os números do cliente, carteira, aparelhos, mapa e o checklist do primeiro mês.
 - **Começo do zero**: o Manuel e o QG montam o núcleo inicial a partir do Universo INSA com os dados do dia (renda, preço contra o teto, regularidade), um ou dois ativos por bloco conforme o aporte, com troca livre; mostram o primeiro aporte (reserva + compra) e o "caminho das pedras" (corretora, Pix, reserva, home broker com ordem limitada e fracionário). O Manuel abre com a primeira missão em vez de "patrimônio de R$ 0".

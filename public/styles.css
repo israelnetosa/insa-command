@@ -1157,3 +1157,14 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 .ob-pulso-mini { width: 10px; height: 10px; border-radius: 50%; background: var(--sinal); animation: obpm 1s ease-in-out infinite alternate; }
 @keyframes obpm { from { opacity: .3; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
 @media (min-width: 900px) { .ob-contas { grid-template-columns: 1fr 1fr; } }
+/* Onboarding: acesso objetivo (Apple e Google em destaque) */
+.ob-acesso { display: grid; gap: 12px; justify-items: center; max-width: 320px; width: 100%; margin: 6px auto 0; }
+.ob-acesso .ob-prov { width: 100%; display: flex; justify-content: center; }
+.ob-acesso .btn-apple { max-width: none; min-height: 48px; font-size: 16px; }
+.ob-acesso .g-google { min-height: 44px; }
+.ob-outras { font-size: 14px; }
+.ob-outras-box { width: 100%; display: grid; gap: 10px; padding-top: 4px; border-top: 1px solid var(--borda, var(--line)); }
+.ob-vinc { width: 100%; border: 1px solid rgba(92,255,176,.35); background: rgba(92,255,176,.06); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.ob-vinc-l { color: #7ee2a8; font-weight: 600; }
+.ob-acesso-nota { text-align: center; margin: 2px 0 0; font-size: 12.5px; }
+.ob-acesso [hidden], .entrar-com [hidden] { display: none !important; }
