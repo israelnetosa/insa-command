@@ -159,15 +159,35 @@ export function resumirHistorico(ticker: string, preco: number, closes: number[]
   };
 }
 
-export async function fetchHistorico(ticker: string): Promise<DadosAtivo | null> {
+/** Proventos oficiais da B3 pela brapi (dividendos e JCP, com data-com). null se a fonte não responder. */
+export async function proventosBrapi(ticker: string, token?: string): Promise<{ t: number; valor: number }[] | null> {
+  if (!token) return null;
+  const r = await fetch(`https://brapi.dev/api/quote/${encodeURIComponent(ticker)}?dividends=true`, { headers: { ...UA, Authorization: `Bearer ${token}` } });
+  if (!r.ok) return null;
+  const cash: any[] = ((await r.json()) as any)?.results?.[0]?.dividendsData?.cashDividends;
+  if (!Array.isArray(cash)) return null;
+  return cash.map(c => ({ t: Date.parse(c.lastDatePrior ?? c.approvedOn ?? c.paymentDate), valor: Number(c.rate) }))
+    .filter(e => Number.isFinite(e.t) && e.valor > 0);
+}
+
+/** Range de 52 semanas e preço pelo Yahoo; proventos pela brapi (B3, inclui JCP) e, na falta dela, pelo Yahoo. */
+export async function fetchHistorico(ticker: string, token?: string): Promise<DadosAtivo | null> {
   const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=1y&interval=1d&events=div`, { headers: UA });
   if (!r.ok) return null;
   const res: any = ((await r.json()) as any)?.chart?.result?.[0];
   const preco = res?.meta?.regularMarketPrice;
   if (!preco) return null;
   const closes: number[] = res?.indicators?.quote?.[0]?.close ?? [];
+  const b3 = await proventosBrapi(ticker, token).catch(() => null);
+  if (b3 && b3.length) return resumirHistorico(ticker, preco, closes, b3, 'brapi.dev (B3, 12 meses) + Yahoo (52 semanas)');
   const divs = Object.values(res?.events?.dividends ?? {}) as any[];
   return resumirHistorico(ticker, preco, closes, divs.map(d => ({ t: Number(d.date) * 1000, valor: Number(d.amount) })), 'Yahoo Finance (12 meses)');
+}
+
+/** Guarda contra fonte incompleta: queda de mais de 40% contra o dado anterior, vinda do Yahoo, não é aceita. */
+export function provavelIncompleto(novo12m: number, anteriorMesCota: number | null | undefined, fonte: string) {
+  const ant12 = (anteriorMesCota ?? 0) * 12;
+  return fonte.startsWith('Yahoo') && ant12 > 0 && novo12m < ant12 * 0.6;
 }
 
 /**
@@ -175,16 +195,22 @@ export async function fetchHistorico(ticker: string): Promise<DadosAtivo | null>
  * Ativo sem nenhum provento no histórico mantém a estimativa anterior para renda e teto (e fica marcado), a não ser
  * que seja sabidamente não pagador (tipo cripto). Nada aqui toca o razão.
  */
-export async function atualizarDadosMercado(db: D1Database, tickers: string[]) {
+export async function atualizarDadosMercado(db: D1Database, tickers: string[], token?: string) {
   const ok: string[] = [], semProvento: string[] = [], falharam: string[] = [];
-  const res = await Promise.all(tickers.map(t => fetchHistorico(t).catch(() => null)));
+  const res = await Promise.all(tickers.map(t => fetchHistorico(t, token).catch(() => null)));
+  const ant = new Map(((await db.prepare('SELECT ticker, div_mes_cota, dados_fonte FROM assets').all<any>()).results ?? []).map((a: any) => [a.ticker, a]));
   const agora = Date.now();
+  const suspeitos: string[] = [];
   const ops: D1PreparedStatement[] = [];
   res.forEach((d, i) => {
     const t = tickers[i];
     if (!d) { falharam.push(t); return; }
+    const a0: any = ant.get(t);
+    // o "anterior" de referência é a estimativa original, nunca um dado do Yahoo já suspeito
+    const suspeito = provavelIncompleto(d.div_12m, a0?.dados_fonte?.startsWith('brapi') ? a0.div_mes_cota : a0?.div_mes_cota, d.fonte) && !String(a0?.dados_fonte ?? '').startsWith('Yahoo');
+    if (suspeito) { suspeitos.push(t); d.fonte = `${d.fonte}: incompleto, mantida a estimativa`; d.div_12m = 0; }
     const temProv = d.div_12m > 0;
-    if (!temProv) semProvento.push(t);
+    if (!temProv && !suspeito) semProvento.push(t);
     ops.push(db.prepare(`UPDATE assets SET hi52 = ?, lo52 = ?, div_12m = ?, pagamentos_12m = ?, meses_pagos = ?, ultima_data_com = ?, ultimo_provento = ?,
         proventos_json = ?, dados_fonte = ?, dados_em = ?,
         div_mes_cota = CASE WHEN ? > 0 THEN ? ELSE div_mes_cota END,
@@ -202,5 +228,5 @@ export async function atualizarDadosMercado(db: D1Database, tickers: string[]) {
     ok.push(t);
   });
   for (let i = 0; i < ops.length; i += 40) await db.batch(ops.slice(i, i + 40));
-  return { atualizados: ok, sem_provento: semProvento, falharam, em: agora };
+  return { atualizados: ok, sem_provento: semProvento, suspeitos, falharam, em: agora };
 }
