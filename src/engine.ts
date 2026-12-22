@@ -185,14 +185,15 @@ export function aporteMedio(movs: { data: string; tipo: string; valor?: number |
 
 /** Projeção até cada marco de renda: reinvestindo tudo, com o DY real da carteira (não um número fixo).
  *  Inclui o cenário "aporte dobrado" para mostrar o efeito da principal alavanca: quanto entra por mês. */
-export function projecao(patrimonio: number, aporte: number, marcos: number[], dyAtual = 7.1, aporteMinimo = 0) {
+export function projecao(patrimonio: number, aporte: number, marcos: number[], dyAtual = 7.1, aporteMinimo = 0, estrategia?: { aporte: number; crescimento: number }) {
   const dy = Math.max(4, Math.min(16, dyAtual || 7.1));
   const r1 = (n: number) => Math.round(n * 10) / 10;
-  const cenarios: Record<string, { dy: number; valorizacao: number; aporte: number }> = {
+  const cenarios: Record<string, { dy: number; valorizacao: number; aporte: number; crescimento?: number }> = {
     conservador:     { dy: r1(dy - 1.5), valorizacao: 0, aporte },
     base:            { dy: r1(dy), valorizacao: 2, aporte },
     otimista:        { dy: r1(dy + 1), valorizacao: 4, aporte },
     aporte_dobrado:  { dy: r1(dy), valorizacao: 2, aporte: aporte * 2 },
+    ...(estrategia && estrategia.crescimento > 0 ? { estrategia: { dy: r1(dy), valorizacao: 2, aporte: estrategia.aporte, crescimento: r1(estrategia.crescimento * 100) } } : {}),
     ...(aporteMinimo > 0 && aporteMinimo < aporte ? { aporte_minimo: { dy: r1(dy), valorizacao: 2, aporte: aporteMinimo } } : {}),
   };
   const out: Record<string, { renda: number; meses: number | null }[]> = {};
@@ -201,8 +202,10 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[], d
     const gMes = Math.pow(1 + c.valorizacao / 100, 1 / 12) - 1;
     let pat = patrimonio;
     const res: { renda: number; meses: number | null }[] = marcos.map(m => ({ renda: m, meses: null }));
+    let ap = c.aporte;
     for (let mes = 1; mes <= 12 * 60; mes++) {
-      pat = pat * (1 + gMes) + pat * yMes + c.aporte;
+      if (c.crescimento && mes > 1 && (mes - 1) % 12 === 0) ap *= 1 + c.crescimento / 100;
+      pat = pat * (1 + gMes) + pat * yMes + ap;
       const renda = pat * yMes;
       for (const r of res) if (r.meses == null && renda >= r.renda) r.meses = mes;
       if (res.every(r => r.meses != null)) break;
@@ -212,21 +215,36 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[], d
   return { cenarios, marcos: out };
 }
 
+/** Aporte crescente: o aporte-alvo sobe todo janeiro por (1 + crescimento real) × (1 + IPCA 12m).
+ *  Âncora = o plano gravado na estratégia (ano e valor de partida); sem plano, o ritmo real de hoje no ano corrente. */
+export const IPCA_RESERVA = 4.5;   // só se o Banco Central nunca respondeu (teto da meta de inflação)
+export function planoAporte(plano: { ano_base: number; base: number; crescimento_real?: number; desde?: string } | null | undefined, ritmo: number, m: Matriz, agora: Date) {
+  const ano = agora.getUTCFullYear();
+  const real = plano?.crescimento_real ?? m.crescimento_aporte_real ?? 0;
+  const ipca = m.ipca_12m ?? IPCA_RESERVA, ipcaEstimado = m.ipca_12m == null;
+  const g = (1 + real / 100) * (1 + ipca / 100) - 1;
+  const anoBase = plano?.ano_base ?? ano, base = plano?.base ?? ritmo;
+  const alvo = (y: number) => r2(base * Math.pow(1 + g, Math.max(0, y - anoBase)));
+  return { ativo: real > 0, crescimento_real: real, ipca, ipca_estimado: ipcaEstimado, crescimento_nominal: r2(g * 100),
+    ano_base: anoBase, base: r2(base), desde: plano?.desde ?? null, alvo_ano: { ano, valor: alvo(ano) }, alvo_proximo: { ano: ano + 1, valor: alvo(ano + 1) }, alvoDe: alvo };
+}
+
 /** Bola de neve: o mesmo cenário base da projeção (DY real, +2% a.a., ritmo real, tudo reinvestido),
  *  ano a ano, separando o que VOCÊ aporta do que a carteira GERA sozinha. Mostra a virada
  *  (o ano em que a carteira gera mais que o seu aporte) e a aceleração até a meta. Valores nominais. */
-export function bolaDeNeve(patrimonio: number, aporte: number, dyAtual: number, meta: number, marcos: number[], valorizacao = 2) {
+export function bolaDeNeve(patrimonio: number, aporte: number, dyAtual: number, meta: number, marcos: number[], valorizacao = 2, crescimento = 0) {
   const dy = Math.max(4, Math.min(16, dyAtual || 7.1));
   const yMes = dy / 100 / 12, gMes = Math.pow(1 + valorizacao / 100, 1 / 12) - 1;
   let pat = patrimonio, aportado = patrimonio, mesMeta: number | null = null, viradaMes: number | null = null;
   const anos: { ano: number; aporte_ano: number; gerado_ano: number; patrimonio: number; aportado: number; gerado: number; renda_mes: number }[] = [];
   const mk = marcos.map(m => ({ renda: m, meses: null as number | null }));
-  let apAno = 0, gerAno = 0;
+  let apAno = 0, gerAno = 0, ap = aporte;
   for (let mes = 1; mes <= 12 * 40; mes++) {
+    if (mes > 1 && (mes - 1) % 12 === 0) ap *= 1 + crescimento;   // reajuste anual do aporte (estratégia)
     const ganho = pat * gMes + pat * yMes;
-    pat += ganho + aporte; aportado += aporte; apAno += aporte; gerAno += ganho;
+    pat += ganho + ap; aportado += ap; apAno += ap; gerAno += ganho;
     const renda = pat * yMes;
-    if (viradaMes == null && ganho >= aporte) viradaMes = mes;
+    if (viradaMes == null && ganho >= ap) viradaMes = mes;
     for (const m of mk) if (m.meses == null && renda >= m.renda) m.meses = mes;
     if (mesMeta == null && renda >= meta) mesMeta = mes;
     if (mes % 12 === 0) {
@@ -239,7 +257,7 @@ export function bolaDeNeve(patrimonio: number, aporte: number, dyAtual: number, 
   const nMeta = mesMeta != null ? Math.ceil(mesMeta / 12) : anos.length;
   const ini5 = anos[nMeta - 6], fim = anos[nMeta - 1];
   return {
-    premissas: { dy: Math.round(dy * 10) / 10, valorizacao, aporte: r2(aporte) },
+    premissas: { dy: Math.round(dy * 10) / 10, valorizacao, aporte: r2(aporte), crescimento: r2(crescimento * 100) },
     anos, marcos: mk, meta, meses_meta: mesMeta,
     virada_meses: viradaMes,                       // a carteira passa a gerar por mês mais que o seu aporte
     gerado_supera_aportado_ano: passa?.ano ?? null, // o acumulado gerado passa o acumulado aportado
@@ -251,6 +269,7 @@ export function bolaDeNeve(patrimonio: number, aporte: number, dyAtual: number, 
 export function buildState(input: {
   movements: Movement[]; assets: Asset[]; quotes: Quote[];
   fases: Fase[]; missao: Missao; aporte_mensal: number; matriz?: Partial<Matriz> | null;
+  aporte_plano?: { ano_base: number; base: number; crescimento_real?: number; desde?: string } | null;
   calendario_estimado?: Record<string, number[]>; agora?: Date;
 }) {
   const agora = input.agora ?? new Date();
@@ -391,13 +410,26 @@ export function buildState(input: {
     sem_dados: linhas.filter((l: any) => !(A.get(l.ticker) as any)?.dados_em).map((l: any) => l.ticker) };
   // roteiro dos próximos 12 meses: o próprio motor de ordem aplicado mês a mês (ver roteiroDinamico)
   const ritmoR = aporteMedio(input.movements, input.agora);
-  const roteiro = roteiroDinamico(posM, caixa, rf, Math.max(input.aporte_mensal || 0, ritmoR.media), MZ, precos, input.agora ?? new Date());
+  const hojeE = input.agora ?? new Date();
+  const plano = planoAporte(input.aporte_plano, Math.max(input.aporte_mensal || 0, ritmoR.media), MZ, hojeE);
+  // o roteiro segue o aporte-alvo do ano do próximo mês (em dezembro, o de janeiro)
+  const proxMes = new Date(Date.UTC(hojeE.getUTCFullYear(), hojeE.getUTCMonth() + 1, 1));
+  const aporteRot = plano.ativo ? Math.max(input.aporte_mensal || 0, plano.alvoDe(proxMes.getUTCFullYear())) : Math.max(input.aporte_mensal || 0, ritmoR.media);
+  const roteiro = roteiroDinamico(posM, caixa, rf, aporteRot, MZ, precos, hojeE);
   const dyProj = investido + rf ? rendaTotal * 12 / (investido + rf) * 100 : 0;
   const ritmo = aporteMedio(input.movements, input.agora);
   // projeção pelo que de fato entra por mês; o aporte configurado é o piso
   const aporteProj = Math.max(input.aporte_mensal || 0, ritmo.media);
-  const proj = projecao(patrimonio, aporteProj, MZ.marcos, dyProj, input.aporte_mensal || 0);
-  const bola = bolaDeNeve(patrimonio, aporteProj, dyProj, MZ.meta_mensal, MZ.marcos);
+  const gAp = plano.ativo ? plano.crescimento_nominal / 100 : 0;
+  const apEstr = plano.ativo ? plano.alvoDe(proxMes.getUTCFullYear()) : aporteProj;
+  const proj = projecao(patrimonio, aporteProj, MZ.marcos, dyProj, input.aporte_mensal || 0, plano.ativo ? { aporte: apEstr, crescimento: gAp } : undefined);
+  const bola = bolaDeNeve(patrimonio, apEstr, dyProj, MZ.meta_mensal, MZ.marcos, 2, gAp);
+  const semCrescer = plano.ativo ? bolaDeNeve(patrimonio, aporteProj, dyProj, MZ.meta_mensal, [], 2, 0) : null;
+  const bolaFinal = { ...bola, sem_crescer_meses_meta: semCrescer?.meses_meta ?? null };
+  // disciplina: do dia 25 em diante, aporte do mês abaixo do alvo do ano vira atenção
+  const chaveMes = hojeE.toISOString().slice(0, 7), apMes = ritmo.por_mes[chaveMes] ?? 0;
+  if (plano.ativo && hojeE.getUTCDate() >= 25 && apMes < plano.alvo_ano.valor - 1)
+    alertas.push({ nivel: 'atencao', texto: `Aporte de ${chaveMes.split('-').reverse().join('/')} em ${apMes.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}, abaixo do alvo de ${plano.alvo_ano.valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}/mês da estratégia (+${plano.crescimento_real}% acima da inflação ao ano).` });
   return {
     gerado_em: agora.toISOString(),
     magic: sensor,
@@ -435,8 +467,9 @@ export function buildState(input: {
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),
     radar: radarEscala(rendaRef, MZ, input.aporte_mensal, investido ? rendaEstMes * 12 / investido * 100 : 0)
-      .map((r, i) => ({ ...r, meses: proj.marcos.base[i]?.meses ?? null, meses_aporte_dobrado: proj.marcos.aporte_dobrado[i]?.meses ?? null })),
-    projecao: proj, bola_de_neve: bola,
+      .map((r, i) => ({ ...r, meses: proj.marcos.base[i]?.meses ?? null, meses_aporte_dobrado: proj.marcos.aporte_dobrado[i]?.meses ?? null, meses_estrategia: proj.marcos.estrategia?.[i]?.meses ?? null })),
+    projecao: proj, bola_de_neve: bolaFinal,
+    aporte_plano: { ...plano, alvoDe: undefined },
     alertas,
   };
 }

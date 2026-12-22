@@ -17,6 +17,8 @@ export interface Matriz {
   nucleo_por_bloco: number;                     // abaixo de pulverizacao_ate, só os N de maior renda de cada bloco recebem aporte (0 = desligado)
   congelados: string[];                         // ativos individuais sem aporte (sem venda)
   marcos: number[]; meta_mensal: number; dy_alvo: number;
+  crescimento_aporte_real: number;  // % ao ano ACIMA da inflação: o aporte-alvo sobe todo janeiro por (1 + isto) × (1 + IPCA 12m)
+  ipca_12m?: number;                // IPCA acumulado em 12 meses (Banco Central), injetado pelo servidor
   taxa_rf_anual: number;   // CDI/Selic bruta (% a.a.) para estimar o rendimento da renda fixa
   ir_rf: number;           // IR sobre o rendimento (%)
   // Axiomas de Zurique: dois baldes que nunca misturam regras
@@ -47,6 +49,7 @@ export const MATRIZ_PADRAO: Matriz = {
   nucleo_por_bloco: 2,   // 21/12/2026: concentrar os aportes nos 2 melhores de cada bloco até R$ 25 mil (migalhas não compõem)
   congelados: [],   // descongelados em 26/11/2026: BBAS3 e BITC11 voltam à fila dos seus blocos
   marcos: [100, 500, 1000, 5000, 20000], meta_mensal: 20000, dy_alvo: 10,
+  crescimento_aporte_real: 10,   // 22/12/2026 · decisão do dono: aporte cresce 10% ao ano acima do IPCA (reajuste todo janeiro)
   taxa_rf_anual: 13.75, ir_rf: 15,
   capital_risco: ['BITC11'], risco_teto: 5, risco_stop: -20, risco_realizar: 50, risco_fracao: 33,
   // 21/12/2026 · decisão do dono: manter o BITC11 a −53% (posição pequena, ~2,5% do patrimônio), sem aportes novos.

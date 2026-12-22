@@ -81,7 +81,9 @@ async function atualizarJuros(env: Env, forcar = false): Promise<Juros | null> {
   const lido = await buscarJuros(fetch, env.BRAPI_TOKEN);
   // a brapi traz só a Selic; se o Focus não veio, mantém o último Focus conhecido (registrado do boletim do BC)
   const semFocus = !lido.focus || Object.keys(lido.focus).length === 0;
-  const novo: Juros = semFocus && atual?.focus && Object.keys(atual.focus).length ? { ...lido, focus: atual.focus, data_focus: atual.data_focus } : lido;
+  let novo: Juros = semFocus && atual?.focus && Object.keys(atual.focus).length ? { ...lido, focus: atual.focus, data_focus: atual.data_focus } : lido;
+  // idem para o IPCA: sem leitura nova, mantém o último conhecido
+  if (novo.ipca_12m == null && atual?.ipca_12m != null) novo = { ...novo, ipca_12m: atual.ipca_12m, data_ipca: atual.data_ipca };
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(novo)).run();
   return novo;
 }
@@ -95,8 +97,9 @@ async function state(env: Env) {
     movements: d.movements, assets: d.assets, quotes: d.quotes,
     fases: fasesDaMatriz(matrizDe(matrizSalva)), missao: d.settings.missao ?? (cliente ? { meta_mensal: 5000, dy_missao: 8, marcos: [100, 500, 1000, 5000], teto_concentracao: 25 } : { meta_mensal: 20000, dy_missao: 7, marcos: [25, 100], teto_concentracao: 25 }),
     aporte_mensal: d.settings.aporte_mensal ?? 0, calendario_estimado: d.settings.calendario_estimado,
+    aporte_plano: d.settings.estrategia?.aporte_plano ?? null,
     // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
-    matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : matrizSalva,
+    matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic), ...(d.settings.juros.ipca_12m != null ? { ipca_12m: d.settings.juros.ipca_12m } : {}) } : matrizSalva,
   });
   return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, auditoria: d.settings.auditoria ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
@@ -275,7 +278,9 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     // POST com { selic, focus, data_selic, data_focus }: registro manual a partir de fonte oficial (quando o BCB recusa o servidor)
     const corpo: any = req.method === 'POST' ? await req.json().catch(() => null) : null;
     if (corpo?.selic > 0 && corpo.selic < 50) {
-      const manual: Juros = { selic: Number(corpo.selic), data_selic: String(corpo.data_selic ?? ''), focus: corpo.focus ?? {}, data_focus: corpo.data_focus ?? null, atualizado_em: Date.now() };
+      const ant = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'juros'`).first<{ valor: string }>().then(r => r ? JSON.parse(r.valor) as Juros : null);
+      const manual: Juros = { selic: Number(corpo.selic), data_selic: String(corpo.data_selic ?? ''), focus: corpo.focus ?? {}, data_focus: corpo.data_focus ?? null,
+        ipca_12m: corpo.ipca_12m != null ? Number(corpo.ipca_12m) : ant?.ipca_12m ?? null, data_ipca: corpo.data_ipca ?? ant?.data_ipca ?? null, atualizado_em: Date.now() };
       await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('juros', ?)`).bind(JSON.stringify(manual)).run();
       await audit(env, 'juros_manual', manual);
       return json(manual);

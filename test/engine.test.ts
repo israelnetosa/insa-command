@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, buildState, zona, bolaDeNeve, LedgerError, type Movement } from '../src/engine.ts';
+import { replay, buildState, zona, bolaDeNeve, planoAporte, LedgerError, type Movement } from '../src/engine.ts';
+import { matrizDe } from '../src/matriz.ts';
 import { seedMovements } from '../src/seed.ts';
 
 test('preço médio: custos entram, venda não altera o PM e realiza resultado', () => {
@@ -343,4 +344,16 @@ test('bola de neve: virada, gerado passa o aportado e aceleração até a meta',
   // aporte em dobro adianta a meta, mas não pela metade do tempo
   const D = bolaDeNeve(10000, 4000, 9, 20000, [20000]);
   assert.ok(D.meses_meta! < B.meses_meta! && D.meses_meta! > B.meses_meta! / 2);
+});
+
+test('aporte crescente: alvo sobe por (1 + real) × (1 + IPCA) e adianta a meta', () => {
+  const m = matrizDe({ crescimento_aporte_real: 10, ipca_12m: 4 });
+  const p = planoAporte({ ano_base: 2026, base: 1000 }, 900, m, new Date(Date.UTC(2026, 11, 22)));
+  assert.equal(p.crescimento_nominal, 14.4);
+  assert.equal(p.alvo_ano.valor, 1000); assert.equal(p.alvo_proximo.valor, 1144);
+  const sem = planoAporte(null, 900, matrizDe({ crescimento_aporte_real: 10 }), new Date(Date.UTC(2026, 5, 1)));
+  assert.equal(sem.ipca_estimado, true); assert.equal(sem.base, 900); assert.equal(sem.alvo_ano.valor, 900);
+  const fixo = bolaDeNeve(10000, 1000, 9, 20000, [20000]);
+  const cresce = bolaDeNeve(10000, 1000, 9, 20000, [20000], 2, 0.144);
+  assert.ok(cresce.meses_meta! < fixo.meses_meta! - 5 * 12, `${cresce.meses_meta} vs ${fixo.meses_meta}`);
 });

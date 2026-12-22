@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.42.0 · 22/12/2026
+- Estratégia de **aporte crescente**: o aporte-alvo sobe todo janeiro em 10% acima da inflação (IPCA 12 meses do Banco Central, com reserva na brapi). Âncora gravada na estratégia; sem âncora, parte do ritmo real.
+- Bola de neve, metas de renda e roteiro dos 12 meses passam a seguir o aporte-alvo. A Bola de neve destaca o prazo até a meta, quanto a estratégia adianta e o valor da meta em dinheiro de hoje.
+- Do dia 25 em diante, aporte do mês abaixo do alvo vira alerta. O Manuel conhece o alvo do ano e cobra.
+
 ## 2.41.0 · 22/12/2026
 - Estratégia ganha o card **Bola de neve**: ano a ano, o que você aporta (fixo) contra o que a carteira gera sozinha (crescente), com a virada marcada, os marcos de renda e quanto do patrimônio veio da bola de neve. Mesmo cenário base das metas, recalculado a cada abertura.
 - Manuel recebe a curva no dossiê e explica prazos mostrando a aceleração, não só o número final.
