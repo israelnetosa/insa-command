@@ -143,18 +143,29 @@ export interface DadosAtivo {
   ultima_data_com: string | null; ultimo_provento: number | null;
 }
 
-/** Resume o histórico em indicadores. `agora` define a janela de 12 meses. Função pura (testável). */
+/**
+ * Resume o histórico em indicadores. Base anual dos proventos (renda, DY, teto Bazin):
+ * pagador mensal → últimos 12 meses (reflete o fluxo atual); demais → média anual dos últimos 24 meses
+ * (método de Bazin: um dividendo anual que caiu dias fora da janela de 12 meses não zera o ativo).
+ * Função pura (testável).
+ */
 export function resumirHistorico(ticker: string, preco: number, closes: number[], eventos: { t: number; valor: number }[], fonte: string, agora = Date.now()): DadosAtivo {
-  const desde = agora - 365 * 864e5;
-  const prov = eventos.filter(e => e.t >= desde && e.t <= agora + 864e5 && e.valor > 0).sort((a, b) => a.t - b.t)
-    .map(e => ({ data: new Date(e.t).toISOString().slice(0, 10), valor: Math.round(e.valor * 1e6) / 1e6 }));
+  const ok = eventos.filter(e => e.t <= agora + 864e5 && e.valor > 0).sort((a, b) => a.t - b.t);   // sem anúncios futuros
+  const em = (dias: number) => ok.filter(e => e.t >= agora - dias * 864e5);
+  const fmt = (e: { t: number; valor: number }) => ({ data: new Date(e.t).toISOString().slice(0, 10), valor: Math.round(e.valor * 1e6) / 1e6 });
+  const prov = em(365).map(fmt);
   const meses = [...new Set(prov.map(p => Number(p.data.slice(5, 7))))].sort((a, b) => a - b);
-  const vals = closes.filter(x => typeof x === 'number' && x > 0);
-  const ult = prov[prov.length - 1];
+  const mensal = meses.length >= 10;
+  const soma = (xs: { valor: number }[]) => xs.reduce((s, p) => s + p.valor, 0);
+  const tem2anos = ok.length && ok[0].t <= agora - 540 * 864e5;
+  const base = mensal || !tem2anos ? soma(prov) : soma(em(730)) / 2;
+  const vals = closes.filter(x => typeof x === 'number' && x > 0).slice(-252);
+  const ult = prov[prov.length - 1] ?? (ok.length ? fmt(ok[ok.length - 1]) : undefined);
   return {
-    ticker, fonte, preco, hi52: vals.length ? Math.max(...vals, preco) : null, lo52: vals.length ? Math.min(...vals, preco) : null,
-    proventos: prov, div_12m: Math.round(prov.reduce((s, p) => s + p.valor, 0) * 1e4) / 1e4,
-    pagamentos_12m: prov.length, meses_pagos: meses, mensal: meses.length >= 10,
+    ticker, fonte: mensal || !tem2anos ? fonte : `${fonte}; base: média anual de 24 meses`, preco,
+    hi52: vals.length ? Math.max(...vals, preco) : null, lo52: vals.length ? Math.min(...vals, preco) : null,
+    proventos: prov, div_12m: Math.round(base * 1e4) / 1e4,
+    pagamentos_12m: prov.length, meses_pagos: meses, mensal,
     ultima_data_com: ult?.data ?? null, ultimo_provento: ult?.valor ?? null,
   };
 }
@@ -172,7 +183,7 @@ export async function proventosBrapi(ticker: string, token?: string): Promise<{ 
 
 /** Range de 52 semanas e preço pelo Yahoo; proventos pela brapi (B3, inclui JCP) e, na falta dela, pelo Yahoo. */
 export async function fetchHistorico(ticker: string, token?: string): Promise<DadosAtivo | null> {
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=1y&interval=1d&events=div`, { headers: UA });
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=2y&interval=1d&events=div`, { headers: UA });
   if (!r.ok) return null;
   const res: any = ((await r.json()) as any)?.chart?.result?.[0];
   const preco = res?.meta?.regularMarketPrice;
