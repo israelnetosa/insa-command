@@ -20,6 +20,7 @@ import migration0004 from '../migrations/0004_dispositivos.sql';
 import migration0005 from '../migrations/0005_ia_cache.sql';
 import migration0006 from '../migrations/0006_renda_fixa.sql';
 import migration0007 from '../migrations/0007_cerebro.sql';
+import migration0008 from '../migrations/0008_mercado.sql';
 
 // o M.A.N.U.E.L. pode cumprimentar com voz ao abrir, sem esperar um clique
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
@@ -354,7 +355,7 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   await mkdir(dataDir(), { recursive: true });
   db = new LocalD1(join(dataDir(), 'insa.sqlite'));
-  db.migrate([migration0001, migration0002, migration0003, migration0004, migration0005, migration0006, migration0007]);
+  db.migrate([migration0001, migration0002, migration0003, migration0004, migration0005, migration0006, migration0007, migration0008]);
   loadSecrets();
   const lock = buildEnv();
   wireIpc(lock);

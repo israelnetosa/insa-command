@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.38.0 — Dados de mercado reais e Mesa de Oportunidades
+- Todo dia, depois do pregão: proventos reais de 12 meses por cota (Yahoo, eventos de dividendos), regularidade, meses pagos, última data-com, máxima e mínima de 52 semanas. Substituem as estimativas de outubro: renda estimada, DY, teto Bazin (6%), zona ataque/espera, Magic Number e roteiro passam a usar dados reais.
+- Mesa de Oportunidades no QG: as 5 lentes (Buffett/Barsi 30, Salomão 20, Dalio 20, J.P. Morgan 20, Simons 10) sobre cada ativo, nota 0–100, motivos, próxima data-com estimada; elegíveis primeiro, os de fora com o motivo (bloco congelado, fora do núcleo, capital de risco). Marca o ativo da ordem do mês.
+- O Manuel recebe a Mesa no dossiê. POST /api/mercado/atualizar força a coleta.
+
 ## 2.37.3
 - Estratégia: o card de candidatos só aparece se houver pesquisa em vigor (a de 16/10/2026 foi descartada pelo dono).
 - Lente Salomão alinhada à matriz (8 pilares de renda: 2 por bloco × 4 blocos, mais o caixa).

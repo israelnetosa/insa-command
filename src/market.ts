@@ -134,3 +134,73 @@ export async function liveRefresh(db: D1Database, tickers: string[], maxAgeMs: n
   emCurso = refreshQuotes(db, velhos, brapiToken).finally(() => { emCurso = null; });
   await Promise.race([emCurso, new Promise(r => setTimeout(r, 8000))]);
 }
+
+// ───────── dados de mercado (diário): proventos de 12 meses, regularidade, datas-com, range de 52 semanas ─────────
+export interface DadosAtivo {
+  ticker: string; fonte: string; preco: number; hi52: number | null; lo52: number | null;
+  proventos: { data: string; valor: number }[];   // data-com (ex-date), R$ por cota
+  div_12m: number; pagamentos_12m: number; meses_pagos: number[]; mensal: boolean;
+  ultima_data_com: string | null; ultimo_provento: number | null;
+}
+
+/** Resume o histórico em indicadores. `agora` define a janela de 12 meses. Função pura (testável). */
+export function resumirHistorico(ticker: string, preco: number, closes: number[], eventos: { t: number; valor: number }[], fonte: string, agora = Date.now()): DadosAtivo {
+  const desde = agora - 365 * 864e5;
+  const prov = eventos.filter(e => e.t >= desde && e.t <= agora + 864e5 && e.valor > 0).sort((a, b) => a.t - b.t)
+    .map(e => ({ data: new Date(e.t).toISOString().slice(0, 10), valor: Math.round(e.valor * 1e6) / 1e6 }));
+  const meses = [...new Set(prov.map(p => Number(p.data.slice(5, 7))))].sort((a, b) => a - b);
+  const vals = closes.filter(x => typeof x === 'number' && x > 0);
+  const ult = prov[prov.length - 1];
+  return {
+    ticker, fonte, preco, hi52: vals.length ? Math.max(...vals, preco) : null, lo52: vals.length ? Math.min(...vals, preco) : null,
+    proventos: prov, div_12m: Math.round(prov.reduce((s, p) => s + p.valor, 0) * 1e4) / 1e4,
+    pagamentos_12m: prov.length, meses_pagos: meses, mensal: meses.length >= 10,
+    ultima_data_com: ult?.data ?? null, ultimo_provento: ult?.valor ?? null,
+  };
+}
+
+export async function fetchHistorico(ticker: string): Promise<DadosAtivo | null> {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=1y&interval=1d&events=div`, { headers: UA });
+  if (!r.ok) return null;
+  const res: any = ((await r.json()) as any)?.chart?.result?.[0];
+  const preco = res?.meta?.regularMarketPrice;
+  if (!preco) return null;
+  const closes: number[] = res?.indicators?.quote?.[0]?.close ?? [];
+  const divs = Object.values(res?.events?.dividends ?? {}) as any[];
+  return resumirHistorico(ticker, preco, closes, divs.map(d => ({ t: Number(d.date) * 1000, valor: Number(d.amount) })), 'Yahoo Finance (12 meses)');
+}
+
+/**
+ * Atualiza os dados de mercado dos ativos: provento médio por cota, DY, teto Bazin (6%), mensal, range de 52 semanas.
+ * Ativo sem nenhum provento no histórico mantém a estimativa anterior para renda e teto (e fica marcado), a não ser
+ * que seja sabidamente não pagador (tipo cripto). Nada aqui toca o razão.
+ */
+export async function atualizarDadosMercado(db: D1Database, tickers: string[]) {
+  const ok: string[] = [], semProvento: string[] = [], falharam: string[] = [];
+  const res = await Promise.all(tickers.map(t => fetchHistorico(t).catch(() => null)));
+  const agora = Date.now();
+  const ops: D1PreparedStatement[] = [];
+  res.forEach((d, i) => {
+    const t = tickers[i];
+    if (!d) { falharam.push(t); return; }
+    const temProv = d.div_12m > 0;
+    if (!temProv) semProvento.push(t);
+    ops.push(db.prepare(`UPDATE assets SET hi52 = ?, lo52 = ?, div_12m = ?, pagamentos_12m = ?, meses_pagos = ?, ultima_data_com = ?, ultimo_provento = ?,
+        proventos_json = ?, dados_fonte = ?, dados_em = ?,
+        div_mes_cota = CASE WHEN ? > 0 THEN ? ELSE div_mes_cota END,
+        dy_ref = CASE WHEN ? > 0 THEN ? ELSE dy_ref END,
+        teto_bazin = CASE WHEN ? > 0 THEN ? ELSE teto_bazin END,
+        mensal = CASE WHEN ? > 0 THEN ? ELSE mensal END
+      WHERE ticker = ?`).bind(
+      d.hi52, d.lo52, d.div_12m, d.pagamentos_12m, JSON.stringify(d.meses_pagos), d.ultima_data_com, d.ultimo_provento,
+      JSON.stringify(d.proventos), temProv ? d.fonte : `${d.fonte}: nenhum provento em 12 meses`, agora,
+      d.div_12m, Math.round(d.div_12m / 12 * 1e4) / 1e4,
+      d.div_12m, Math.round(d.div_12m / d.preco * 1e4) / 100,
+      d.div_12m, Math.round(d.div_12m / 0.06 * 100) / 100,
+      d.div_12m, d.mensal ? 1 : 0,
+      t));
+    ok.push(t);
+  });
+  for (let i = 0; i < ops.length; i += 40) await db.batch(ops.slice(i, i + 40));
+  return { atualizados: ok, sem_provento: semProvento, falharam, em: agora };
+}

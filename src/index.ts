@@ -12,7 +12,7 @@ import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit,
 import { responderLocal, normalizar } from './local';
 import { VOZES_MASCULINAS } from './fala.ts';
 import { buscarNotas, blocoCerebro, anotarDiario, agoraLisboa, entradaConversa, entradaLancamento, notaValida, textoBusca, PASTA } from './cerebro.ts';
-import { refreshQuotes, liveRefresh, emPregao, pregao, INDICES, fetchQuote } from './market';
+import { refreshQuotes, liveRefresh, emPregao, pregao, INDICES, fetchQuote, atualizarDadosMercado } from './market';
 import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed';
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -144,6 +144,19 @@ async function previa(env: Env, m: Movement) {
 }
 
 /** Grava um lançamento validado no razão. */
+/** Dados de mercado (proventos 12m, datas-com, 52 semanas): uma vez por dia, depois do pregão (ou se nunca rodou). */
+async function mercadoDiario(env: Env, forcar = false) {
+  const ult = await env.DB.prepare('SELECT MAX(dados_em) AS em FROM assets WHERE ativo = 1').first<{ em: number | null }>().catch(() => null);
+  const idade = Date.now() - (ult?.em ?? 0);
+  const h = new Date().getUTCHours();
+  if (!forcar && idade < 20 * 3600_000) return null;
+  if (!forcar && ult?.em && !(h >= 21 || h < 11)) return null;   // depois do fechamento da B3 (17h de Brasília)
+  const t = await env.DB.prepare(`SELECT ticker FROM assets WHERE ativo = 1`).all<{ ticker: string }>();
+  const r = await atualizarDadosMercado(env.DB, t.results.map(x => x.ticker));
+  await audit(env, 'dados_mercado_atualizados', { ok: r.atualizados.length, sem_provento: r.sem_provento, falharam: r.falharam });
+  return r;
+}
+
 /** O cérebro (Obsidian) só recebe escrita depois que o app do PC sincronizou pela primeira vez. */
 async function cerebroAtivo(env: Env) {
   return !!(await env.DB.prepare(`SELECT 1 FROM cerebro_notas LIMIT 1`).first().catch(() => null));
@@ -406,6 +419,11 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     if (economico && !r.propostas.length && r.texto)
       await tk.memo!.set(chave, JSON.stringify({ texto: r.texto, provedor: r.provedor, modelo: r.modelo, ferramentas: r.ferramentas, fontes: r.fontes }), 60).catch(() => null);
     return registrar(r);
+  }
+
+  // ───────── dados de mercado sob demanda (o cron faz uma vez por dia) ─────────
+  if (path === '/api/mercado/atualizar' && req.method === 'POST') {
+    return json(await mercadoDiario(env, true));
   }
 
   // ───────── plano escrito (estratégia e regras): atualização pelo dono, com auditoria ─────────
@@ -797,6 +815,7 @@ export default {
   async scheduled(event: ScheduledController, env: Env) {
     const agora = new Date(event.scheduledTime);
     try { await atualizarJuros(env); } catch { /* BCB fora do ar: fica o último cenário guardado */ }
+    try { await mercadoDiario(env); } catch { /* fonte fora do ar: ficam os dados de ontem */ }
     if (!emPregao(agora) && agora.getUTCMinutes() >= 5) return;
     const t = await env.DB.prepare('SELECT ticker FROM assets WHERE ativo = 1').all<{ ticker: string }>();
     await refreshQuotes(env.DB, [...t.results.map(r => r.ticker), ...Object.keys(INDICES)], env.BRAPI_TOKEN);

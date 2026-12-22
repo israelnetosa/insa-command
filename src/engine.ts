@@ -1,4 +1,5 @@
-import { matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz, type PosicaoM } from './matriz.ts';
+import { mesaDeOportunidades } from './oportunidades.ts';
+import { foraDoNucleo, matrizDe, blocoDe, retratoMatriz, ordemAporte, radarEscala, filaCompleta, rendaMensalRF, alvosIndividuais, baldes, BLOCOS_DIVIDENDO, type Matriz, type PosicaoM } from './matriz.ts';
 // INSA Command · motor da carteira
 // Funções puras: recebem o livro-razão e devolvem o estado derivado.
 // Nada aqui faz I/O, por isso é testável e roda igual no servidor e nos testes.
@@ -26,6 +27,8 @@ export interface Asset {
   ticker: string; nome?: string; tipo?: string; setor?: string; camada?: string;
   dy_ref?: number; div_mes_cota?: number; mensal?: number | boolean;
   teto_bazin?: number; hi52?: number; lo52?: number;
+  div_12m?: number | null; pagamentos_12m?: number | null; meses_pagos?: string | number[] | null;
+  ultima_data_com?: string | null; ultimo_provento?: number | null; dados_fonte?: string | null; dados_em?: number | null;
 }
 
 export interface Quote {
@@ -315,6 +318,19 @@ export function buildState(input: {
     regra: 'só FIIs, bancos e energia (crescimento fora)',
   };
 
+  // Mesa de Oportunidades: as 5 lentes sobre cada ativo, com os dados de mercado reais
+  const mesas = (x: any) => { try { return Array.isArray(x) ? x : x ? JSON.parse(x) : []; } catch { return []; } };
+  const mesa = mesaDeOportunidades(linhas.map((l: any) => { const a: any = A.get(l.ticker) ?? {}; return {
+    ticker: l.ticker, preco: l.preco, preco_medio: l.preco_medio, bloco: l.bloco ?? blocoDe(l.ticker, MZ, l), teto_bazin: l.teto_bazin, var_dia: l.var_dia,
+    hi52: a.hi52 ?? null, lo52: a.lo52 ?? null, dy_ref: a.dy_ref ?? null, meses_pagos: mesas(a.meses_pagos), pagamentos_12m: a.pagamentos_12m ?? null,
+    mensal: !!a.mensal, ultima_data_com: a.ultima_data_com ?? null }; }), {
+    distancia_bloco: Object.fromEntries(matriz.blocos.map(b => [b.id, b.distancia_pp])),
+    bloco_congelado: new Set(matriz.blocos.filter(b => b.status === 'congelado').map(b => b.id)),
+    fora_nucleo: foraDoNucleo(posM, MZ, matriz.patrimonio), capital_risco: MZ.capital_risco, anti_fomo_var: MZ.anti_fomo_var,
+    ticker_da_ordem: ordemMensal.compra?.ticker ?? null, hoje: input.agora,
+  });
+  const dadosMercado = { atualizado_em: Math.max(0, ...input.assets.map((a: any) => a.dados_em ?? 0)) || null,
+    sem_dados: linhas.filter((l: any) => !(A.get(l.ticker) as any)?.dados_em).map((l: any) => l.ticker) };
   // roteiro dos próximos 12 meses: o próprio motor de ordem aplicado mês a mês (ver roteiroDinamico)
   const ritmoR = aporteMedio(input.movements, input.agora);
   const roteiro = roteiroDinamico(posM, caixa, rf, Math.max(input.aporte_mensal || 0, ritmoR.media), MZ, precos, input.agora ?? new Date());
@@ -355,7 +371,7 @@ export function buildState(input: {
     calendario: porMes,
     matriz: { ...matriz, regras: MZ },
     plano: ordemAporte(posM, caixa, rf, 0, MZ, precos),
-    roteiro,
+    roteiro, oportunidades: mesa, dados_mercado: dadosMercado,
     ordem_mensal: ordemMensal,
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),
