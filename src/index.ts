@@ -12,7 +12,7 @@ import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
 import { VOZES_MASCULINAS } from './fala.ts';
-import { buscarNotas, blocoCerebro, anotarDiario, agoraLisboa, entradaConversa, entradaLancamento, notaValida, textoBusca, cofreLigado, PASTA } from './cerebro.ts';
+import { buscarNotas, blocoCerebro, anotarDiario, agoraLisboa, entradaConversa, entradaLancamento, notaValida, textoBusca, cofreLigado, lembrarNota, memoriaFixa, PASTA } from './cerebro.ts';
 import { refreshQuotes, liveRefresh, emPregao, pregao, INDICES, fetchQuote, atualizarDadosMercado } from './market';
 import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed';
 
@@ -290,6 +290,7 @@ function toolkit(env: Env): Toolkit {
         .bind(JSON.stringify(m), JSON.stringify(efeito), pedido).first<{ id: number }>();
       return { id: r!.id, lancamento: m, efeito };
     },
+    lembrar: (fato: string) => lembrarNota(env.DB, fato),
     memo: {
       get: async (k) => (await env.DB.prepare('SELECT valor FROM ia_cache WHERE chave = ? AND expira > ?').bind(k, Date.now()).first<{ valor: string }>())?.valor ?? null,
       set: async (k, v, min) => {
@@ -497,7 +498,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const trechos = await buscarNotas(env.DB, texto + ' ' + hist.slice(-2).map((h: any) => h.papel === 'usuario' ? h.texto : '').join(' ')).catch(() => []);
       notasUsadas = trechos.map(t => ({ titulo: t.titulo, caminho: t.caminho }));
       r = await conversar({ texto: texto.replace(/^ia:\s*/i, ''), historico: hist, tk, cfg, chaves: { anthropic: env.ANTHROPIC_API_KEY, gemini: env.GEMINI_API_KEY },
-        estrategia: st.estrategia, regras: st.regras, lentes: st.lentes, cerebro: blocoCerebro(trechos),
+        estrategia: st.estrategia, regras: st.regras, lentes: st.lentes, cerebro: (await memoriaFixa(env.DB)) + blocoCerebro(trechos.filter(t => !t.caminho.endsWith('Memória do Comandante.md'))),
         cliente: env.EDICAO === 'cliente' ? { nome: (st as any).perfil?.nome ?? null, matriz: (st as any).matriz?.regras ?? MATRIZ_LIMPA } : undefined });
     } catch (e) { return json({ erro: (e as Error).message }, 502); }
     if (economico && !r.propostas.length && r.texto)

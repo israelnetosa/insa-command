@@ -74,6 +74,14 @@ export async function responderLocal(texto: string, tk: Toolkit, agora = new Dat
       'Ou use o Registrar, ou envie "ia: <sua frase>" para a IA interpretar (gasta tokens).'].join('\n'), 'ajuda_lancamento');
   }
 
+  // 2. "Anote / lembre / guarde na memória ..." → memória de longo prazo, sem IA e sem relatório
+  const mem = String(texto).match(/^\s*(?:manuel[,:]?\s*)?(?:por favor[,]?\s*)?(?:registr[ae]|anot[ae]|guard[ae]|lembr[ae](?:-se)?|memoriz[ae]|grav[ae])(?:\s+(?:isto|isso|que|de que|na|em|a)\b)*\s*(?:(?:sua|minha|tua)\s+)?(?:mem[oó]ria(?: de longo prazo)?)?\s*[:,-]?\s*(.+)$/i);
+  if (mem && tk.lembrar && /mem[oó]ria|lembr|anot|guard|memoriz/i.test(texto) && mem[1].trim().length >= 6) {
+    const fato = mem[1].trim().replace(/^(que|de que)\s+/i, '').replace(/\s*[.!]+$/, '');
+    await tk.lembrar(fato);
+    return ok(`Guardado na memória: "${fato}". Vou levar isto em conta daqui em diante.`, 'memoria');
+  }
+
   if (PEDE_IA.test(t)) {
     if (!estrito) return null;
     return ok(['Essa pergunta pede pesquisa ou opinião, e isso só a IA faz (gasta tokens).',

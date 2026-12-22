@@ -25,6 +25,8 @@ export interface Toolkit {
   propor(lancamento: any, origemTexto: string): Promise<{ id: number; lancamento: any; efeito: any }>;
   /** Cache persistente opcional (pesquisas e respostas repetidas não gastam tokens de novo). */
   memo?: { get(chave: string): Promise<string | null>; set(chave: string, valor: string, minutos: number): Promise<void> };
+  /** Guarda um fato na memória de longo prazo do Manuel (nota "Memória do Comandante"). */
+  lembrar?(fato: string): Promise<void>;
 }
 
 export interface IAConfig {
@@ -169,6 +171,7 @@ FORMATO da leitura diária e do aporte — exatamente estes 4 títulos, cada um 
 ## 4. Radar de Escala  (marcos: ${marcos} por mês)
 Para avaliar um ativo ou decisão, use 4 títulos: ## 1. Enquadramento do Balde · ## 2. Filtro de Risco e Viés · ## 3. Fundamentos e Margem de Segurança · ## 4. Plano de Ação e Critério de Saída (termine com "Veredito do Board: **Aprovado**", "**Reprovado**" ou "**Necessita de Dados Operacionais**").
 Perguntas simples: resposta curta, sem formato.
+RESPONDA AO QUE FOI PEDIDO: os formatos de 4 títulos são só para a leitura do dia, o aporte do mês ou a avaliação de um ativo, e só quando pedidos. Pedido para anotar, lembrar ou guardar algo: confirme em uma frase o que ficou guardado na memória, sem relatório.
 EXECUÇÃO
 - Use ferramentas para contas e fatos atuais; nunca invente preço, data-com ou provento.
 - Algo que JÁ aconteceu (comprou, recebeu, aportou) → propor_lancamento (dinheiro novo que o Comandante depositou é sempre "aporte", nunca "ajuste_caixa"; ajuste só para acertos de conferência) e avise que precisa tocar em "Confirmar". Nunca diga que gravou.
@@ -222,7 +225,7 @@ FORMATO OBRIGATÓRIO da leitura diária e do aporte mensal (para avaliar um ativ
 ## 2. Alertas de Risco  (blocos acima do teto, violações de liquidez, quedas >2% que abram oportunidade)
 ## 3. Ordem de Execução  (exatamente para onde vai o próximo aporte: R$ e ativo, respeitando as 6 regras)
 ## 4. Radar de Escala  (distância para R$ 100 → R$ 500 → R$ 1.000 → R$ 5.000 → R$ 20.000/mês)
-Para perguntas de consulta simples (um saldo, uma cotação, um número), responda curto, sem o formato. Se faltar um dado vital (ex.: valor do aporte, saldo de renda fixa fora do app), diga qual e use um cenário hipotético explícito.
+Para perguntas de consulta simples (um saldo, uma cotação, um número), responda curto, sem o formato. RESPONDA AO QUE FOI PEDIDO: o formato de 4 títulos é só para a leitura do dia e o aporte do mês, quando pedidos. Pedido para anotar, lembrar ou guardar algo: confirme em uma frase o que ficou guardado na memória, sem relatório. Se faltar um dado vital (ex.: valor do aporte, saldo de renda fixa fora do app), diga qual e use um cenário hipotético explícito.
 EXECUÇÃO
 - Use ferramentas para contas e fatos atuais; nunca invente preço, data-com ou provento. Pesquise só quando o dado não está no dossiê.
 - Para aporte use simular_aporte: ele devolve a ordem da matriz (RF + 1 ativo), a fila de blocos e os bloqueios das travas.

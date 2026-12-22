@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.1 · 22/12/2026
+- "Anote / lembre / guarde / registre na memória …": o Manuel guarda o fato na nota fixa "Memória do Comandante" e confirma em uma frase, sem IA e sem relatório. Os fatos guardados vão sempre para o Manuel em toda conversa.
+- O Manuel responde ao que foi perguntado: o relatório de 4 seções fica só para a leitura do dia, o aporte do mês e a avaliação de um ativo.
+
 ## 2.45.0 · 22/12/2026
 - **Memória do Manuel na nuvem**: conversas, decisões e lançamentos viram o diário do dia direto na nuvem e o Manuel consulta esse diário em toda pergunta. Funciona no celular, sem PC e sem Obsidian, para o dono e para os clientes.
 - **Obsidian vira opcional**: com o cofre ligado no app do PC, o Manuel também lê as notas do cofre e o diário é entregue lá. Na primeira sincronização, toda a memória já escrita vai para o cofre; a memória do Manuel nunca é apagada por ainda não estar no cofre.

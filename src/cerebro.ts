@@ -113,3 +113,24 @@ export function notaValida(n: any): Nota | null {
   const titulo = String(n?.titulo ?? caminho.split('/').pop()!.replace(/\.md$/, '')).slice(0, 200);
   return { caminho, titulo, conteudo: String(n?.conteudo ?? '').slice(0, MAX_NOTA), tags: n?.tags ? String(n.tags).slice(0, 400) : null, mtime: Number(n?.mtime) || null };
 }
+
+export const caminhoMemoria = `${PASTA}/Memória do Comandante.md`;
+/** Fato que o Comandante pediu para guardar: entra datado na nota fixa de memória (sempre consultada) e no diário. */
+export async function lembrarNota(db: D1Database, fato: string, agora = new Date()) {
+  const { dia, hora, br } = agoraLisboa(agora);
+  const linha = `- ${br} · ${String(fato).trim().slice(0, 600)}\n`;
+  const atual = await db.prepare(`SELECT conteudo FROM cerebro_notas WHERE caminho = ?`).bind(caminhoMemoria).first<{ conteudo: string }>();
+  const conteudo = ((atual?.conteudo ?? `---\ntags: [insa/memoria]\n---\n# Memória do Comandante\n\nO que o Comandante pediu ao Manuel para lembrar. Pode editar à vontade.\n\n`) + linha).slice(-MAX_NOTA);
+  const n: Nota = { caminho: caminhoMemoria, titulo: 'Memória do Comandante', conteudo, mtime: agora.getTime() };
+  await db.prepare(`INSERT OR REPLACE INTO cerebro_notas (caminho, titulo, conteudo, busca, tags, mtime, recebido_em) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+    .bind(caminhoMemoria, n.titulo, conteudo, textoBusca(n), 'insa/memoria', n.mtime, agora.getTime()).run();
+  if (await cofreLigado(db)) await db.prepare(`INSERT INTO cerebro_saida (caminho, conteudo, modo, criado_em) VALUES (?, ?, 'anexar', ?)`).bind(caminhoMemoria, linha, agora.getTime()).run();
+  void dia; void hora;
+}
+
+/** Os fatos guardados (a nota inteira, curta): vão sempre para o Manuel, não só quando a busca acerta. */
+export async function memoriaFixa(db: D1Database) {
+  const r = await db.prepare(`SELECT conteudo FROM cerebro_notas WHERE caminho = ?`).bind(caminhoMemoria).first<{ conteudo: string }>().catch(() => null);
+  const linhas = (r?.conteudo ?? '').split('\n').filter(l => l.startsWith('- ')).slice(-40);
+  return linhas.length ? `\n\n<memoria>\nFatos que o Comandante pediu para você lembrar (respeite-os sempre):\n${linhas.join('\n')}\n</memoria>` : '';
+}

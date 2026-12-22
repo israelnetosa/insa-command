@@ -128,3 +128,15 @@ test('ajuste de caixa por saldo-alvo e conferência com o banco', async () => {
   assert.match(c!.texto, /ajuste o caixa para 0,86/);
   void r;
 });
+
+test('anotar na memória: guarda o fato sem IA e sem relatório', async () => {
+  const { responderLocal } = await import('../src/local.ts');
+  const guardados: string[] = [];
+  const tk: any = { state: async () => ({ posicoes: [], totais: {} }), ultimos: async () => [], cotacao: async () => null, simular: async () => ({}), propor: async () => ({ id: 1 }), lembrar: async (f: string) => { guardados.push(f); } };
+  const r = await responderLocal('Manuel, registre na memória: a partir de 2027 o aporte sobe 10% acima da inflação todo janeiro.', tk, new Date(), false);
+  assert.equal(guardados[0], 'a partir de 2027 o aporte sobe 10% acima da inflação todo janeiro');
+  assert.match(r!.texto, /Guardado na memória/);
+  assert.doesNotMatch(r!.texto, /Status do Núcleo/);
+  const r2 = await responderLocal('lembre que eu prefiro FIIs de tijolo', tk, new Date(), false);
+  assert.equal(guardados[1], 'eu prefiro FIIs de tijolo'); assert.ok(r2);
+});
