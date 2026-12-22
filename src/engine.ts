@@ -332,7 +332,8 @@ export function buildState(input: {
       const registrado = input.movements.some((m: any) => m.tipo === 'provento' && m.ticker === l.ticker && !m.anulado
         && Math.abs(Date.parse(m.data) - pg) <= 20 * 864e5);
       // cotas no fim do dia da data-com (quem comprou depois não recebe)
-      const qtdNaData = input.movements.filter((m: any) => m.ticker === l.ticker && !m.anulado && m.data <= ev.data).reduce((q: number, m: any) =>
+      // o saldo inicial é a carteira que já existia antes do razão: vale para qualquer data-com anterior
+      const qtdNaData = input.movements.filter((m: any) => m.ticker === l.ticker && !m.anulado && (m.data <= ev.data || m.tipo === 'saldo_inicial')).reduce((q: number, m: any) =>
         m.tipo === 'saldo_inicial' || m.tipo === 'compra' ? q + (m.qtd ?? 0) : m.tipo === 'venda' ? q - (m.qtd ?? 0)
           : m.tipo === 'desdobramento' ? q * (m.qtd ?? 1) : m.tipo === 'grupamento' ? q / (m.qtd ?? 1) : q, 0);
       const estimado = r2(ev.valor * qtdNaData);
