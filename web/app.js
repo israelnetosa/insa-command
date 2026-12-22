@@ -401,6 +401,22 @@ function cockpit() {
 
 // ───────── QG do Exército: escritório vivo, agentes trabalhando em turnos ─────────
 let QG_EXTRA = {}, QG_ESC = null;
+// Mesa de Oportunidades: o QG cruza as 5 lentes com a matriz e os dados de mercado reais
+function mesaQG() {
+  const M = S?.oportunidades || []; if (!M.length) return '';
+  const quando = S.dados_mercado?.atualizado_em ? new Date(S.dados_mercado.atualizado_em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : null;
+  const L = [['buffett', 'Buffett/Barsi'], ['salomao', 'Salomão'], ['dalio', 'Dalio'], ['morgan', 'J.P. Morgan'], ['simons', 'Simons']];
+  const barra = (v) => `<i class="mesa-b"><i style="width:${v}%"></i></i>`;
+  const linha = (o) => `<tr class="${o.na_ordem ? 'atual' : ''}${o.elegivel ? '' : ' fora'}"><td><span class="tk">${esc(o.ticker)}</span>${o.na_ordem ? ' <span class="tag">ordem do mês</span>' : ''}<br><span class="faint">${esc(o.elegivel ? o.motivos.slice(0, 3).join(' · ') || '—' : o.fora_motivo)}</span></td>
+    <td class="num"><b>${o.nota}</b></td>${L.map(([k]) => `<td title="${k}">${barra(o.lentes[k])}</td>`).join('')}
+    <td class="num">${o.dy_pct != null ? pct(o.dy_pct, 1) : '—'}</td><td>${o.proxima_data_com ? esc(o.proxima_data_com.split('-').reverse().join('/')) : '—'}</td></tr>`;
+  const eleg = M.filter(o => o.elegivel), fora = M.filter(o => !o.elegivel);
+  return `<section class="card mesa"><h2>Mesa de Oportunidades</h2>
+    <p class="faint" style="margin-top:-4px">As 5 lentes do conselho sobre cada ativo, com proventos reais de 12 meses, range de 52 semanas e datas-com${quando ? ` (dados de ${esc(quando)})` : ' (coletando os dados de mercado…)'}. A Mesa mostra quem está mais atrativo entre os que podem receber aporte; quem decide a compra é o motor da matriz.</p>
+    <div class="table-wrap"><table><thead><tr><th>Ativo</th><th>Nota</th>${L.map(([, n]) => `<th>${n}</th>`).join('')}<th>DY 12m</th><th>Próx. data-com</th></tr></thead>
+      <tbody>${eleg.map(linha).join('')}${fora.length ? `<tr><td colspan="9" class="faint" style="text-align:left">Fora dos aportes agora</td></tr>${fora.map(linha).join('')}` : ''}</tbody></table></div></section>`;
+}
+
 async function qg() {
   QG_ESC?.parar(); QG_ESC = null;
   const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
@@ -412,6 +428,7 @@ async function qg() {
     <div class="qg-esc" id="qg-esc"></div>
     <div class="qg-elenco" id="qg-elenco"></div>
     <section class="card qg-painel" id="qg-painel" hidden></section>
+    ${mesaQG()}
     <details class="card qg-relatorios" id="qg-rel"><summary><span>Relatórios do turno</span><span class="faint" id="qg-rel-n"></span></summary>
       <ol class="qg-feed" id="qg-feed"><li class="faint qg-vazio">Os agentes entregam aqui o que analisaram, na ordem da esteira.</li></ol></details>
     <p class="faint" style="margin-top:12px">Os agentes trabalham com os dados reais do cockpit e do mercado (cotações B3 com até ~15 min de atraso). Analisam e conferem; a Sentinela pode vetar. Nenhum envia ordem: a execução é sua.</p>`);
