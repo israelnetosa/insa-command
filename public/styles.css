@@ -1090,3 +1090,21 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 .auditoria .aud-lista li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid rgba(255,179,71,.25); border-radius: 10px; }
 .auditoria .aud-lista li span { flex: 1; }
 @media (max-width: 620px) { .auditoria .aud-lista li { flex-direction: column; align-items: stretch; } }
+
+/* Bola de neve */
+.bola h2 { margin-bottom: 6px; }
+.bn-graf { display: flex; align-items: flex-end; gap: 3px; height: 180px; margin: 14px 0 6px; padding-bottom: 1px; border-bottom: 1px solid var(--line); }
+.bn-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; min-width: 3px; position: relative; }
+.bn-col i { display: block; width: 100%; }
+.bn-col i.g { background: linear-gradient(180deg, var(--sinal), rgba(92,255,176,.45)); border-radius: 2px 2px 0 0; }
+.bn-col i.a { background: var(--holo-3); }
+.bn-col.virada::after { content: 'virada'; position: absolute; top: -2px; left: 50%; transform: translateX(-50%); font: 10px var(--mono); color: var(--reator); white-space: nowrap; }
+.bn-col.virada i.a { background: var(--reator); }
+.bn-eixo { display: flex; justify-content: space-between; align-items: center; font: 11px var(--mono); color: var(--tx3); gap: 8px; flex-wrap: wrap; }
+.bn-leg i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 10px; vertical-align: -1px; border-radius: 2px; }
+.bn-leg i.a { background: var(--holo-3); } .bn-leg i.g { background: var(--sinal); }
+.bn-marcos { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 14px 0; }
+.bn-marco { border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 13px; }
+.bn-marco b { color: var(--sinal); font-weight: 600; margin-right: 4px; }
+.bn-kpis > div { display: flex; flex-direction: column; gap: 2px; }
+.bn-kpis b { font-size: 17px; color: var(--tx); }

@@ -212,6 +212,41 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[], d
   return { cenarios, marcos: out };
 }
 
+/** Bola de neve: o mesmo cenário base da projeção (DY real, +2% a.a., ritmo real, tudo reinvestido),
+ *  ano a ano, separando o que VOCÊ aporta do que a carteira GERA sozinha. Mostra a virada
+ *  (o ano em que a carteira gera mais que o seu aporte) e a aceleração até a meta. Valores nominais. */
+export function bolaDeNeve(patrimonio: number, aporte: number, dyAtual: number, meta: number, marcos: number[], valorizacao = 2) {
+  const dy = Math.max(4, Math.min(16, dyAtual || 7.1));
+  const yMes = dy / 100 / 12, gMes = Math.pow(1 + valorizacao / 100, 1 / 12) - 1;
+  let pat = patrimonio, aportado = patrimonio, mesMeta: number | null = null, viradaMes: number | null = null;
+  const anos: { ano: number; aporte_ano: number; gerado_ano: number; patrimonio: number; aportado: number; gerado: number; renda_mes: number }[] = [];
+  const mk = marcos.map(m => ({ renda: m, meses: null as number | null }));
+  let apAno = 0, gerAno = 0;
+  for (let mes = 1; mes <= 12 * 40; mes++) {
+    const ganho = pat * gMes + pat * yMes;
+    pat += ganho + aporte; aportado += aporte; apAno += aporte; gerAno += ganho;
+    const renda = pat * yMes;
+    if (viradaMes == null && ganho >= aporte) viradaMes = mes;
+    for (const m of mk) if (m.meses == null && renda >= m.renda) m.meses = mes;
+    if (mesMeta == null && renda >= meta) mesMeta = mes;
+    if (mes % 12 === 0) {
+      anos.push({ ano: mes / 12, aporte_ano: r2(apAno), gerado_ano: r2(gerAno), patrimonio: r2(pat), aportado: r2(aportado), gerado: r2(pat - aportado), renda_mes: r2(renda) });
+      apAno = 0; gerAno = 0;
+      if (mesMeta != null && mes / 12 >= Math.ceil(mesMeta / 12)) break;
+    }
+  }
+  const passa = anos.find(a => a.gerado >= a.aportado);
+  const nMeta = mesMeta != null ? Math.ceil(mesMeta / 12) : anos.length;
+  const ini5 = anos[nMeta - 6], fim = anos[nMeta - 1];
+  return {
+    premissas: { dy: Math.round(dy * 10) / 10, valorizacao, aporte: r2(aporte) },
+    anos, marcos: mk, meta, meses_meta: mesMeta,
+    virada_meses: viradaMes,                       // a carteira passa a gerar por mês mais que o seu aporte
+    gerado_supera_aportado_ano: passa?.ano ?? null, // o acumulado gerado passa o acumulado aportado
+    ultimos5: ini5 && fim ? { cresce: r2(fim.patrimonio - ini5.patrimonio), aportado_total: fim.aportado, pct_gerado: r2(fim.gerado / fim.patrimonio * 100) } : null,
+  };
+}
+
 /** Estado completo do cockpit. */
 export function buildState(input: {
   movements: Movement[]; assets: Asset[]; quotes: Quote[];
@@ -362,6 +397,7 @@ export function buildState(input: {
   // projeção pelo que de fato entra por mês; o aporte configurado é o piso
   const aporteProj = Math.max(input.aporte_mensal || 0, ritmo.media);
   const proj = projecao(patrimonio, aporteProj, MZ.marcos, dyProj, input.aporte_mensal || 0);
+  const bola = bolaDeNeve(patrimonio, aporteProj, dyProj, MZ.meta_mensal, MZ.marcos);
   return {
     gerado_em: agora.toISOString(),
     magic: sensor,
@@ -400,7 +436,7 @@ export function buildState(input: {
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),
     radar: radarEscala(rendaRef, MZ, input.aporte_mensal, investido ? rendaEstMes * 12 / investido * 100 : 0)
       .map((r, i) => ({ ...r, meses: proj.marcos.base[i]?.meses ?? null, meses_aporte_dobrado: proj.marcos.aporte_dobrado[i]?.meses ?? null })),
-    projecao: proj,
+    projecao: proj, bola_de_neve: bola,
     alertas,
   };
 }

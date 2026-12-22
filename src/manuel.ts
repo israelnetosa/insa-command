@@ -114,6 +114,7 @@ export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: s
     `Aporte: mínimo ${s.totais?.aporte_minimo ?? s.aporte_mensal ?? 0}/mês; média real ${s.totais?.aporte_medio ?? '-'}/mês (por mês: ${Object.entries(s.totais?.aporte_por_mes ?? {}).map(([k, v]) => `${k} ${v}`).join(', ')}). Projeções usam o ritmo real; o mínimo é o piso, não o plano.`,
     `Ordem do aporte mensal (${s.aporte_mensal ?? 0}): RF ${s.ordem_mensal?.renda_fixa ?? 0}${s.ordem_mensal?.compra ? ` + ${s.ordem_mensal.compra.qtd} ${s.ordem_mensal.compra.ticker} a ${s.ordem_mensal.compra.preco}` : ''}. Bloqueios: ${(s.ordem_mensal?.bloqueios ?? []).join(' | ') || '—'}.`,
     `Baldes: Base ${s.baldes?.base?.peso ?? '?'}% · Capital de Risco ${s.baldes?.risco?.peso ?? 0}% (teto ${s.baldes?.risco?.teto ?? 5}%) · gatilhos: ${(s.baldes?.gatilhos ?? []).map((g: any) => `${g.ticker} ${g.vs_pm}% vs PM${g.gatilho ? ` [${g.gatilho}]` : ''}`).join(', ') || '—'}.`,
+    s.bola_de_neve ? `Bola de neve (cenário base, valores nominais): a carteira passa a gerar por mês mais que o aporte em ~${nfAnos(s.bola_de_neve.virada_meses)}; o gerado acumulado passa o aportado no ano ${s.bola_de_neve.gerado_supera_aportado_ano ?? '?'}; meta de ${s.bola_de_neve.meta}/mês em ~${nfAnos(s.bola_de_neve.meses_meta)}${s.bola_de_neve.ultimos5 ? `; os 5 anos finais somam ${Math.round(s.bola_de_neve.ultimos5.cresce)} contra ${Math.round(s.bola_de_neve.ultimos5.aportado_total)} aportados no total` : ''}. Ao falar de prazo, mostre a curva: o começo é lento e o fim é exponencial.` : '',
     `Radar: ${(s.radar ?? []).map((r: any) => `${r.marco} ${r.atingido ? 'ok' : `faltam ${r.falta}${r.meses ? ` (~${r.meses} meses; aporte em dobro ~${r.meses_aporte_dobrado ?? '?'})` : ''}`}`).join(' → ')}.`,
     s.juros ? `Juros (Banco Central): Selic ${s.juros.selic}% em ${s.juros.data_selic}; Focus fim de ano ${Object.entries(s.juros.focus ?? {}).sort().map(([a, v]) => `${a} ${v}%`).join(', ')}. RF líquida ${s.totais?.taxa_rf_liquida ?? '-'}% a.a.` : '',
     `Magic: ativos ${(s.magic?.ativos || []).join(',') || '-'}; próximo ${s.magic?.proximo ?? '-'}; custo total ${s.magic?.custo_total ?? '-'}.`,
@@ -131,6 +132,8 @@ export async function dossie(tk: Toolkit, extras: { estrategia?: any; regras?: s
 const brl0 = (n: number) => 'R$ ' + Math.round(n).toLocaleString('pt-BR');
 
 /** Sistema do Manuel numa nuvem de cliente: mesmas travas e mesmo método, montados a partir da matriz DELE. */
+const nfAnos = (m: number | null | undefined) => m == null ? '?' : m < 24 ? `${m} meses` : `${(m / 12).toFixed(1).replace('.', ',')} anos`;
+
 export function sistemaCliente(dossieTexto: string, c: { nome: string | null; matriz: any }) {
   const m = c.matriz ?? {}, nome = c.nome || 'o Comandante';
   const blocos = (m.blocos ?? []).map((b: any, i: number) =>
