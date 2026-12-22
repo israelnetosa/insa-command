@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.41.0 · 22/12/2026
+- Estratégia ganha o card **Bola de neve**: ano a ano, o que você aporta (fixo) contra o que a carteira gera sozinha (crescente), com a virada marcada, os marcos de renda e quanto do patrimônio veio da bola de neve. Mesmo cenário base das metas, recalculado a cada abertura.
+- Manuel recebe a curva no dossiê e explica prazos mostrando a aceleração, não só o número final.
+- Testes usam só números genéricos (nenhum valor real de carteira no repositório).
+
 ## 2.40.0 — Escrivão: conferência diária com o Nubank (o banco prevalece)
 - Todo dia o Escrivão compara posições, renda fixa, caixa e proventos do razão com o Open Finance e lista as pendências, cada uma com a correção pronta (o banco prevalece).
 - Proventos: cruza o que a empresa pagou (data de pagamento da B3) com os créditos da conta no Nubank; usa o valor do banco quando o crédito aparece.

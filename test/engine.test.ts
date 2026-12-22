@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { replay, buildState, zona, LedgerError, type Movement } from '../src/engine.ts';
+import { replay, buildState, zona, bolaDeNeve, LedgerError, type Movement } from '../src/engine.ts';
 import { seedMovements } from '../src/seed.ts';
 
 test('preço médio: custos entram, venda não altera o PM e realiza resultado', () => {
@@ -328,4 +328,19 @@ test('roteiro dinâmico: cada mês soma aporte + proventos ao patrimônio, sem d
     antes = m.meta_patrimonio; rendaAntes = m.meta_renda;
   }
   assert.ok(!r.meses.some(m => /WEGE3|NDIV11|RADL3|BITC11/.test(m.compras)));
+});
+
+test('bola de neve: virada, gerado passa o aportado e aceleração até a meta', () => {
+  const B = bolaDeNeve(10000, 2000, 9, 20000, [100, 500, 1000, 5000, 20000]);
+  assert.ok(B.virada_meses! > 6 * 12 && B.virada_meses! < 9 * 12, `virada ${B.virada_meses}`);
+  assert.ok(B.gerado_supera_aportado_ano! >= 10 && B.gerado_supera_aportado_ano! <= 13);
+  assert.ok(B.meses_meta! > 22 * 12 && B.meses_meta! < 25 * 12);
+  const fim = B.anos[B.anos.length - 1];
+  assert.equal(fim.ano, Math.ceil(B.meses_meta! / 12));
+  assert.ok(B.ultimos5!.cresce > B.ultimos5!.aportado_total, 'os 5 anos finais crescem mais que tudo o que foi aportado');
+  // aporte fixo, gerado crescente ano a ano
+  for (let i = 1; i < B.anos.length; i++) assert.ok(B.anos[i].gerado_ano > B.anos[i - 1].gerado_ano);
+  // aporte em dobro adianta a meta, mas não pela metade do tempo
+  const D = bolaDeNeve(10000, 4000, 9, 20000, [20000]);
+  assert.ok(D.meses_meta! < B.meses_meta! && D.meses_meta! > B.meses_meta! / 2);
 });

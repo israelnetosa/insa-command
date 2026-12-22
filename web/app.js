@@ -1083,6 +1083,7 @@ async function estrategia() {
   frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
     <div class="card ponte"><div class="eyebrow">Objetivo</div><p>${esc(e.objetivo)}</p>
       <p class="faint">Patrimônio hoje ${brl(t.patrimonio)} · renda ${brl(t.renda_mes_estimada)}/mês. ${esc(posRot)}</p></div>
+    ${cardBolaDeNeve(S.bola_de_neve)}
     <section class="grid g2">
       <div class="card"><h2>Decisões em vigor</h2>${(e.decisoes || []).map(d => `<p style="margin:0 0 10px"><span class="tag">${esc(d.data.split('-').reverse().join('/'))}</span> ${esc(d.texto)}</p>`).join('')}</div>
       <div class="card"><h2>Caixa de proventos</h2><ol style="padding-left:18px;margin:0">${(e.caixa_de_proventos || []).map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
@@ -1956,3 +1957,30 @@ if (DESK) {
   });
 }
 gate();
+
+// Bola de neve: o que VOCÊ aporta por ano (fixo) contra o que a carteira GERA sozinha (cresce todo ano)
+function cardBolaDeNeve(B) {
+  if (!B?.anos?.length) return '';
+  const ano = (m) => m == null ? '—' : m < 24 ? `${m} meses` : `${nf(m / 12, 1)} anos`;
+  const max = Math.max(...B.anos.map(a => a.aporte_ano + a.gerado_ano));
+  const vir = B.virada_meses ? Math.ceil(B.virada_meses / 12) : null;
+  const barras = B.anos.map(a => {
+    const h1 = a.aporte_ano / max * 100, h2 = a.gerado_ano / max * 100;
+    return `<div class="bn-col${a.ano === vir ? ' virada' : ''}" title="Ano ${a.ano}: você aporta ${brl(a.aporte_ano, 0)} · a carteira gera ${brl(a.gerado_ano, 0)} · renda ${brl(a.renda_mes, 0)}/mês"><i class="g" style="height:${h2}%"></i><i class="a" style="height:${h1}%"></i></div>`;
+  }).join('');
+  const fim = B.anos[B.anos.length - 1], u5 = B.ultimos5;
+  const linhaMarcos = B.marcos.filter(m => m.meses).map(m => `<span class="bn-marco"><b>${brl(m.renda, 0)}/mês</b> ${ano(m.meses)}</span>`).join('<span class="faint">→</span>');
+  return `<section class="card bola"><div class="eyebrow">Bola de neve</div>
+    <h2>${vir ? `Em ${ano(B.virada_meses)}, a carteira passa a trabalhar mais do que você` : 'A bola de neve está começando'}</h2>
+    <p class="muted" style="margin-top:-4px">A partir dessa virada, cada ano ela gera sozinha mais do que os seus ${brl(B.premissas.aporte * 12, 0)} de aportes. O começo é lento; o fim é vertical.</p>
+    <div class="bn-graf" role="img" aria-label="Por ano: aporte fixo contra o que a carteira gera, crescendo">${barras}</div>
+    <div class="bn-eixo"><span>ano 1</span><span class="bn-leg"><i class="a"></i>você aporta <i class="g"></i>a carteira gera</span><span>ano ${fim.ano}</span></div>
+    <div class="bn-marcos">${linhaMarcos}</div>
+    <div class="grid g3 bn-kpis">
+      <div><span class="faint">Gerado passa o aportado</span><b>${B.gerado_supera_aportado_ano ? `ano ${B.gerado_supera_aportado_ano}` : '—'}</b></div>
+      <div><span class="faint">No ano ${fim.ano}, do patrimônio de ${brl(fim.patrimonio, 0)}</span><b>${nf(fim.gerado / fim.patrimonio * 100, 0)}% veio da bola de neve</b></div>
+      <div><span class="faint">${u5 ? 'Só os 5 anos finais' : 'Renda no fim'}</span><b>${u5 ? `+${brl(u5.cresce, 0)}` : brl(fim.renda_mes, 0) + '/mês'}</b>${u5 ? `<span class="faint">contra ${brl(u5.aportado_total, 0)} aportados na vida toda</span>` : ''}</div>
+    </div>
+    <p class="faint">Cenário base, recalculado a cada abertura: seu ritmo real de ${brl(B.premissas.aporte, 0)}/mês sem aumento, DY ${nf(B.premissas.dy, 1)}% reinvestido e valorização de ${nf(B.premissas.valorizacao, 0)}% ao ano. Valores nominais. Cada aumento de aporte puxa a curva inteira para a esquerda.</p>
+  </section>`;
+}
