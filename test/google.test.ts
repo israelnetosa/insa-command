@@ -32,3 +32,14 @@ test('Google: recusa outro app, expirado, e-mail não verificado e assinatura ad
   const forjado = `${h}.${b64u(JSON.stringify({ ...base, sub: '999' }))}.${s}`;
   await assert.rejects(verificarGoogle(forjado, 'app.apps.googleusercontent.com', ok.f), /Assinatura/);
 });
+
+test('Apple: token válido (e-mail pode faltar ou vir como texto) e emissor da Apple', async () => {
+  const { verificarIdToken } = await import('../src/google.ts');
+  const ap = { iss: 'https://appleid.apple.com', aud: 'com.insa.web', sub: '001.abc', email: 'x@privaterelay.appleid.com', email_verified: 'true', exp: Math.floor(Date.now() / 1000) + 600 };
+  const a = await emitir(ap);
+  assert.equal((await verificarIdToken('apple', a.token, 'com.insa.web', a.f)).sub, '001.abc');
+  const semEmail = await emitir({ ...ap, email: undefined, email_verified: undefined });
+  assert.equal((await verificarIdToken('apple', semEmail.token, 'com.insa.web', semEmail.f)).email, '');
+  const google = await emitir({ ...ap, iss: 'https://accounts.google.com' });
+  await assert.rejects(verificarIdToken('apple', google.token, 'com.insa.web', google.f), /Emissor/);
+});

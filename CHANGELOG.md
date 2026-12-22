@@ -2,6 +2,13 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.44.0 · 22/12/2026
+- **Primeiro acesso refeito**, passo a passo e com exemplos: o que vamos fazer, criar o acesso (obrigatório pelo menos um), termos, ritmo com o exemplo da bola de neve calculado com os números do cliente, carteira, aparelhos, mapa e o checklist do primeiro mês.
+- **Começo do zero**: o Manuel e o QG montam o núcleo inicial a partir do Universo INSA com os dados do dia (renda, preço contra o teto, regularidade), um ou dois ativos por bloco conforme o aporte, com troca livre; mostram o primeiro aporte (reserva + compra) e o "caminho das pedras" (corretora, Pix, reserva, home broker com ordem limitada e fracionário). O Manuel abre com a primeira missão em vez de "patrimônio de R$ 0".
+- **Já invisto**: além da tabela, colar vários ativos de uma vez ("ITUB4 100 31,50") e onde achar a quantidade e o preço médio na corretora.
+- **Novas formas de entrar**: Entrar com a Apple e e-mail com código de 6 dígitos (validação do usuário), além de Google e Face ID/digital, no login, no onboarding e em Ajustes. Cada uma só aparece quando a nuvem tem a configuração (APPLE_CLIENT_ID, RESEND_API_KEY/EMAIL_DE, GOOGLE_CLIENT_ID).
+- O cliente começa com a estratégia de aporte crescente ancorada no aporte informado. "Registrar" volta ao menu quando não há banco conectado. Mensagem de convite com as instruções completas.
+
 ## 2.43.0 · 22/12/2026
 - **Escrivão automático**: duas leituras do Nubank por dia; o inequívoco entra no razão sozinho (aporte, compra que fecha com o caixa, venda com a negociação informada pelo banco, provento da B3, rendimento, aplicação e resgate de renda fixa). Preço real quando o banco informa a negociação; senão, cotação do dia ajustada pelo caixa (marcado como estimado).
 - Ficam esperando o Comandante: ativo fora da carteira e da matriz, desdobramento/bonificação recente (eventos lidos do Yahoo), venda sem dados do banco, saída de caixa sem explicação e o freio de segurança (lançamento acima de R$ 5 mil ou mais de 5 no dia).

@@ -6,7 +6,7 @@ import { MESTRES } from './mestres.ts';
 import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
-import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
+import { ordemAporte, matrizDe, MATRIZ_LIMPA, UNIVERSO_INSA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
 import { codigoConvite, slugValido, urlCliente } from './convite.ts';
 import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
@@ -18,8 +18,8 @@ import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
-    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://cdn.pluggy.ai https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'",
-    "img-src 'self' data: https://*.pluggy.ai https://*.googleusercontent.com", "connect-src 'self' https://*.pluggy.ai https://accounts.google.com/gsi/", "frame-src https://*.pluggy.ai https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self' blob:",
+    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://cdn.pluggy.ai https://accounts.google.com/gsi/client https://appleid.cdn-apple.com", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'",
+    "img-src 'self' data: https://*.pluggy.ai https://*.googleusercontent.com", "connect-src 'self' https://*.pluggy.ai https://accounts.google.com/gsi/ https://appleid.apple.com", "frame-src https://*.pluggy.ai https://accounts.google.com/gsi/ https://appleid.apple.com", "media-src 'self' blob:", "worker-src 'self' blob:",
     "manifest-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
@@ -551,6 +551,36 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('perfil', ?)`).bind(JSON.stringify(p)).run();
     return json(p);
   }
+  // Começo do zero: o Manuel e o QG montam o núcleo inicial a partir do Universo INSA, pelos dados do dia,
+  // e mostram a primeira ordem de aporte. Nada é gravado aqui: o Comandante confirma no fim do onboarding.
+  if (path === '/api/onboarding/sugestao' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    const aporte = Math.max(0, Math.min(1e6, Number(b.aporte) || 0)), caixa = Math.max(0, Math.min(1e9, Number(b.caixa) || 0));
+    const universo = Object.values(UNIVERSO_INSA).flat();
+    await env.DB.batch(universo.map(t => env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(t, t)));
+    await Promise.all([refreshQuotes(env.DB, universo, env.BRAPI_TOKEN).catch(() => null), atualizarDadosMercado(env.DB, universo, env.BRAPI_TOKEN).catch(() => null)]);
+    const rows = (await env.DB.prepare(`SELECT a.ticker, a.div_12m, a.pagamentos_12m, a.meses_pagos, q.preco FROM assets a LEFT JOIN quotes q ON q.ticker = a.ticker WHERE a.ticker IN (${universo.map(() => '?').join(',')})`).bind(...universo).all<any>()).results;
+    const R = new Map(rows.map((r: any) => [r.ticker, r]));
+    const porBloco = aporte >= 1500 ? 2 : 1;   // pouco dinheiro: um por bloco (migalhas não compõem)
+    const blocos = (Object.entries(UNIVERSO_INSA) as [string, string[]][]).map(([id, tks]) => {
+      const av = tks.map((t, ordem) => {
+        const r: any = R.get(t) ?? {}, preco = Number(r.preco) || 0, div = Number(r.div_12m) || 0;
+        const dy = preco ? div / preco * 100 : 0, teto = div / 0.06, mensal = (Number(r.pagamentos_12m) || 0) >= 11;
+        const ataque = preco > 0 && preco <= teto;
+        // renda + margem de segurança (Bazin) + regularidade; a ordem do universo desempata
+        const nota = id === 'crescimento' ? 10 - ordem : dy * (ataque ? 1.25 : 0.8) + (mensal ? 1.5 : 0) - ordem * 0.05;
+        const motivo = id === 'crescimento' ? `crescimento com dividendos${dy ? `, DY ${dy.toFixed(1).replace('.', ',')}%` : ''}`
+          : `DY ${dy.toFixed(1).replace('.', ',')}% em 12 meses${mensal ? ', paga todo mês' : ''}${preco && teto ? `, ${ataque ? 'abaixo' : 'acima'} do preço-teto (R$ ${teto.toFixed(2).replace('.', ',')})` : ''}`;
+        return { ticker: t, preco: Math.round(preco * 100) / 100, dy: Math.round(dy * 10) / 10, mensal, ataque, nota, motivo };
+      }).filter(x => x.preco > 0).sort((a, z) => z.nota - a.nota);
+      return { id, escolhidos: av.slice(0, porBloco), reservas: av.slice(porBloco) };
+    });
+    const MZ = { ...MATRIZ_LIMPA, blocos: MATRIZ_LIMPA.blocos.map(bl => ({ ...bl, tickers: blocos.find(x => x.id === bl.id)?.escolhidos.map(e => e.ticker) ?? [] })) };
+    const precos = Object.fromEntries(rows.filter((r: any) => r.preco).map((r: any) => [r.ticker, Number(r.preco)]));
+    const ordem = aporte > 0 ? ordemAporte([], caixa, 0, aporte, MZ, precos) : null;
+    return json({ por_bloco: porBloco, blocos, ordem });
+  }
+
   if (path === '/api/onboarding' && req.method === 'POST') {
     const b: any = await req.json().catch(() => ({}));
     const perfilRow = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'perfil'`).first<{ valor: string }>();
@@ -578,20 +608,34 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
       const id = (ids.has(x.bloco) && x.bloco !== 'caixa' ? x.bloco : blocoDe(x.ticker, { ...MATRIZ_LIMPA, blocos }, {})) as BlocoId;
       const bl = blocos.find((y: any) => y.id === id); if (bl && !bl.tickers.includes(x.ticker)) bl.tickers.push(x.ticker);
     }
+    // começo do zero: o núcleo que o Comandante aceitou entra na matriz, na ordem escolhida
+    const escolhidos: string[] = [];
+    for (const [id, tks] of Object.entries(b.escolhidos && typeof b.escolhidos === 'object' ? b.escolhidos : {})) {
+      const bl = blocos.find((y: any) => y.id === id); if (!bl || id === 'caixa' || !Array.isArray(tks)) continue;
+      for (const t of (tks as any[]).map(x => String(x).toUpperCase()).filter(x => /^[A-Z0-9]{4,7}$/.test(x)).slice(0, 5)) if (!bl.tickers.includes(t)) { bl.tickers.push(t); escolhidos.push(t); }
+    }
     const fiis = blocos.find((y: any) => y.id === 'fiis')?.tickers ?? [];
     const marcos = [100, 500, 1000, 5000, 20000].filter(v => v < meta).concat(meta);
     const matriz = { ...base, blocos, meta_mensal: meta, marcos, fii_tijolo: base.fii_tijolo?.length ? base.fii_tijolo : fiis, fii_papel: base.fii_papel ?? [] };
     const ops = [
       ...movs.map(m => env.DB.prepare(`INSERT INTO movements (data, tipo, ticker, qtd, preco, valor, custos, subtipo, nota, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'onboarding')`)
         .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, m.nota ?? null)),
-      ...posicoes.map((x: any) => env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(x.ticker, x.ticker)),
+      ...[...posicoes.map((x: any) => x.ticker), ...escolhidos].map((t: string) => env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(t, t)),
+      // estratégia de aporte crescente: parte do aporte mínimo informado, +10% acima da inflação todo janeiro
+      env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('estrategia', ?)`).bind(JSON.stringify({ ...(d.settings.estrategia ?? {}),
+        aporte_plano: { ano_base: new Date().getUTCFullYear(), base: aporte, crescimento_real: 10, desde: hoje } })),
       env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('matriz', ?)`).bind(JSON.stringify(matriz)),
       env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('missao', ?)`).bind(JSON.stringify({ meta_mensal: meta, dy_missao: 8, marcos, teto_concentracao: 25 })),
       env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('aporte_mensal', ?)`).bind(JSON.stringify(aporte)),
       env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('perfil', ?)`).bind(JSON.stringify({ ...perfil, onboarding_em: new Date().toISOString(), etapa: 99 })),
     ];
     await env.DB.batch(ops);
-    if (posicoes.length) await refreshQuotes(env.DB, posicoes.map((x: any) => x.ticker), env.BRAPI_TOKEN).catch(() => null);
+    // o universo consultado no começo do zero não polui o Radar: fica só o que entrou na carteira ou na matriz
+    { const fica = new Set([...posicoes.map((x: any) => x.ticker), ...blocos.flatMap((y: any) => y.tickers)]);
+      const sai = Object.values(UNIVERSO_INSA).flat().filter(t => !fica.has(t));
+      if (fica.size) await env.DB.prepare(`UPDATE assets SET ativo = 1 WHERE ticker IN (${[...fica].map(() => '?').join(',')})`).bind(...fica).run();
+      if (sai.length) await env.DB.prepare(`UPDATE assets SET ativo = 0 WHERE ticker IN (${sai.map(() => '?').join(',')})`).bind(...sai).run(); }
+    if (posicoes.length || escolhidos.length) await refreshQuotes(env.DB, [...posicoes.map((x: any) => x.ticker), ...escolhidos], env.BRAPI_TOKEN).catch(() => null);
     await audit(env, 'onboarding_concluido', { ativos: posicoes.length, caixa, aporte, meta });
     return json({ ok: true, lancamentos: movs.length, ativos: posicoes.length });
   }

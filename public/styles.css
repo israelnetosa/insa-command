@@ -1132,3 +1132,28 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 .aud-dia { font: 600 12px var(--mono); color: var(--tx3); margin-right: 8px; }
 .aud-motivo { display: block; font-size: 12px; color: var(--reator); margin-top: 2px; }
 .auditoria .aud-bloco.auto li { border-color: var(--borda, var(--line)); }
+/* Entrar com a Apple e com e-mail */
+.btn-apple { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; min-height: 44px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid #fff2; background: #000; color: #fff; font: 600 15px/1 -apple-system, 'SF Pro Text', system-ui, sans-serif; cursor: pointer; }
+.btn-apple:hover { background: #111; } .btn-apple:disabled { opacity: .6; }
+.entrar-com { display: grid; gap: 10px; justify-items: center; }
+.entrar-com .em-caixa { width: 100%; max-width: 320px; text-align: left; }
+/* Onboarding: exemplos, começo do zero */
+.ob-exemplo { border: 1px solid rgba(255,179,71,.28); background: rgba(255,179,71,.05); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.ob-exemplo p { margin: 0; }
+.ob-modos { gap: 12px; }
+.ob-modo { text-align: left; cursor: pointer; font: inherit; color: inherit; border: 1px solid var(--borda, var(--line)); transition: border-color .15s, transform .15s; }
+.ob-modo:hover, .ob-modo:focus-visible { border-color: rgba(92,255,176,.6); transform: translateY(-1px); }
+.ob-modo h3 { margin: 0 0 6px; color: var(--tx); }
+.ob-blocos { gap: 10px; }
+.ob-bloco { display: grid; gap: 8px; }
+.ob-esc { display: grid; gap: 4px; }
+.ob-esc select { font: 700 16px var(--head); max-width: 160px; }
+.ob-pedras summary, .ob-colar summary { cursor: pointer; padding: 4px 0; }
+.ob-pedras[open] summary { margin-bottom: 8px; }
+.ob-ex-colar { font: 13px var(--mono); background: rgba(4,16,25,.5); border: 1px solid var(--borda, var(--line)); border-radius: 6px; padding: 8px 10px; margin: 6px 0; }
+.ob-colar textarea { width: 100%; font: 14px var(--mono); }
+.ob-carregando { display: flex; gap: 10px; align-items: center; color: var(--tx2); padding: 18px 0; }
+.ob-pulso-mini { width: 10px; height: 10px; border-radius: 50%; background: var(--sinal); animation: obpm 1s ease-in-out infinite alternate; }
+@keyframes obpm { from { opacity: .3; transform: scale(.8); } to { opacity: 1; transform: scale(1.15); } }
+@media (min-width: 900px) { .ob-contas { grid-template-columns: 1fr 1fr; } }

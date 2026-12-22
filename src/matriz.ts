@@ -70,6 +70,18 @@ export const MATRIZ_LIMPA: Matriz = {
   capital_risco: [], risco_aporte_pct: 0, risco_revisado_em: '', risco_tese: '',
 };
 
+/**
+ * Universo de partida do Método INSA para quem começa do zero: pagadores conhecidos e líquidos de cada bloco,
+ * em ordem de preferência. É o ponto de partida do estudo, não recomendação: a Mesa de Oportunidades
+ * escolhe o núcleo pelos dados do dia (renda, preço contra o teto, frequência) e o Comandante confirma.
+ */
+export const UNIVERSO_INSA: Record<'bancos' | 'energia' | 'fiis' | 'crescimento', string[]> = {
+  bancos: ['ITUB4', 'BBAS3', 'BBSE3', 'ITSA4', 'BBDC4'],
+  energia: ['TAEE11', 'CMIG4', 'EGIE3', 'EQTL3', 'ALUP11'],
+  fiis: ['MXRF11', 'BTLG11', 'HGLG11', 'XPML11', 'KNCR11'],
+  crescimento: ['WEGE3', 'RADL3', 'NDIV11'],
+};
+
 /** Magic Number só vale para FIIs e pagadores maduros (bancos, energia). Nunca para crescimento. */
 export const BLOCOS_DIVIDENDO: BlocoId[] = ['fiis', 'bancos', 'energia'];
 
@@ -185,7 +197,11 @@ export function ordemAporte(pos: PosicaoM[], caixa: number, rf: number, aporte: 
     const def = m.blocos.find(x => x.id === b.id)!;
     // Base Patrimonial não financia o Capital de Risco (baldes separados)
     let tks = [...new Set([...b.tickers, ...(pulverizacao ? [] : def.tickers)])].filter(t => !m.congelados.includes(t) && !m.capital_risco.includes(t));
-    if (pulverizacao) tks = tks.filter(t => naCarteira.has(t) && !fora.has(t));
+    if (pulverizacao) {
+      const tem = tks.filter(t => naCarteira.has(t) && !fora.has(t));
+      // bloco ainda vazio (carteira começando do zero): entra o núcleo inicial da matriz, na ordem escolhida
+      tks = tem.length ? tem : def.tickers.filter(t => !m.congelados.includes(t) && !m.capital_risco.includes(t)).slice(0, Math.max(1, m.nucleo_por_bloco || 1));
+    }
     if (b.id === 'fiis') {   // 10% tijolo + 10% papel: o sub-bloco mais atrasado na frente
       const pt = antes.fii_sub?.tijolo ?? 0, pp = antes.fii_sub?.papel ?? 0;
       const meia = def.alvo / 2;

@@ -44,6 +44,10 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           BRAPI_TOKEN: ${{ secrets.BRAPI_TOKEN }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          EMAIL_DE: ${{ secrets.EMAIL_DE }}
         run: |
           set -euo pipefail
           uuid() { npx wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=JSON.parse(s).find(x=>x.name===process.argv[1]);process.stdout.write(d?d.uuid:"")})' "$1"; }
@@ -62,7 +66,7 @@ jobs:
             npx wrangler deploy --config wrangler.cliente.jsonc 2>&1 | tee deploy.log
             url=$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)
             codigo=$(node scripts/convite.ts "$slug"); echo "::add-mask::$codigo"
-            node -e 'const o={SETUP_TOKEN:process.argv[1]};for(const k of ["GEMINI_API_KEY","BRAPI_TOKEN"]) if(process.env[k]) o[k]=process.env[k].trim(); require("fs").writeFileSync("segredos.json",JSON.stringify(o))' "$codigo"
+            node -e 'const o={SETUP_TOKEN:process.argv[1]};for(const k of ["GEMINI_API_KEY","BRAPI_TOKEN","GOOGLE_CLIENT_ID","APPLE_CLIENT_ID","RESEND_API_KEY","EMAIL_DE"]) if(process.env[k]) o[k]=process.env[k].trim(); require("fs").writeFileSync("segredos.json",JSON.stringify(o))' "$codigo"
             npx wrangler secret bulk segredos.json --config wrangler.cliente.jsonc
             rm -f segredos.json wrangler.cliente.jsonc
             echo "### Nuvem $slug: $url (o convite aparece no app do dono, em Ajustes → Clientes)" >> "$GITHUB_STEP_SUMMARY"

@@ -3,7 +3,7 @@ import { ophanim, ligarOphanim } from './ophanim.js';
 import { paraFala, tomDaFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp, masterizar, vozGuardada, guardarVoz } from './voz.js';
 import { boasVindas } from './onboarding.js';
-import { metodos, temPasskey, criarPasskey, entrarPasskey, botaoGoogle } from './acesso.js';
+import { metodos, temPasskey, criarPasskey, entrarPasskey, botaoGoogle, botaoApple, blocoEmail } from './acesso.js';
 import { sincronizarCerebro, escolherCofre, iniciarCerebro, temCofreNoAparelho } from './cerebro.js';
 import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
@@ -96,12 +96,13 @@ async function gate() {
   }
   const met = novo ? null : await metodos().catch(() => null);
   const comGoogle = !!(met?.google_client_id && met?.google), comPasskey = !!(met?.passkeys && temPasskey());
-  const atalhos = comGoogle || comPasskey;
+  const comApple = !!(met?.apple_client_id && met?.apple), comEmail = !!(met?.email_ativo && met?.email);
+  const atalhos = comGoogle || comPasskey || comApple || comEmail;
   $app.innerHTML = `<div class="gate"><div class="card"><div class="mira">${EMBLEM.replace('<svg', '<svg class="emb"')}</div>
     <div class="eyebrow" style="justify-content:center">INSA / Centro de comando</div>
     <h1 style="margin-bottom:6px">${novo ? (cliente ? 'Bem-vindo ao comando' : 'Primeira conexão') : atalhos ? 'Entrar' : 'Conectar este aparelho'}</h1>
     ${bannerAndroid()}
-    ${atalhos ? `<div class="entrar-com">${comGoogle ? '<div id="g-google" class="g-google"></div>' : ''}${comPasskey ? '<button type="button" class="btn" id="g-pk" style="width:100%">Entrar com Face ID / digital</button>' : ''}</div>
+    ${atalhos ? `<div class="entrar-com">${comApple ? '<div id="g-apple" style="width:100%;display:flex;justify-content:center"></div>' : ''}${comGoogle ? '<div id="g-google" class="g-google"></div>' : ''}${comPasskey ? '<button type="button" class="btn" id="g-pk" style="width:100%;max-width:320px">Entrar com Face ID / digital</button>' : ''}${comEmail ? '<button type="button" class="btn ghost" id="g-email" style="width:100%;max-width:320px">Entrar com e-mail</button><div id="g-email-f" class="em-caixa" hidden></div>' : ''}</div>
       <div class="ou"><span>ou com um código de 8 dígitos</span></div>` : ''}
     <p class="muted">${novo ? (cliente ? 'Digite o código de convite que você recebeu. Este aparelho passa a ser o do Comandante desta nuvem.' : 'Digite o código de configuração da sua nuvem (o INSA_SETUP_TOKEN que você criou no GitHub).') : 'Num aparelho já conectado, abra Ajustes → Aparelhos → Gerar código, e digite os 8 dígitos aqui.'}</p>
     <form id="parf">
@@ -117,7 +118,13 @@ async function gate() {
     const msg = document.getElementById('msg'); msg.textContent = ''; e.target.disabled = true;
     try { await entrarPasskey(); await entrou(); } catch (err) { msg.textContent = err.message; e.target.disabled = false; }
   });
-  if (comGoogle) botaoGoogle(document.getElementById('g-google'), met.google_client_id, { aoConcluir: entrou, aoFalhar: (err) => { document.getElementById('msg').textContent = err.message; } })
+  const falhou = (err) => { document.getElementById('msg').textContent = err.message; };
+  if (comApple) botaoApple(document.getElementById('g-apple'), met.apple_client_id, { aoConcluir: entrou, aoFalhar: falhou });
+  document.getElementById('g-email')?.addEventListener('click', (e) => {
+    e.target.hidden = true; const box = document.getElementById('g-email-f'); box.hidden = false;
+    blocoEmail(box, { modo: 'entrar', aoConcluir: entrou, aoFalhar: falhou });
+  });
+  if (comGoogle) botaoGoogle(document.getElementById('g-google'), met.google_client_id, { aoConcluir: entrou, aoFalhar: falhou })
     .catch(err => { document.getElementById('g-google').remove(); document.getElementById('msg').textContent = err.message; });
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = f.querySelector('button'); const msg = document.getElementById('msg'); msg.textContent = ''; b.disabled = true;
@@ -193,10 +200,12 @@ function updBanner() {
 
 // ───────── moldura ─────────
 const PRINCIPAIS = ['cockpit', 'qg', 'posicoes', 'radar'];
-const NAV = [
-  ['cockpit', '01', 'Cockpit', '◎'], ['qg', '02', 'QG', '⬢'], ['posicoes', '03', 'Pelotões', '▤'], ['radar', '04', 'Radar', '◉'],
-  ['estrategia', '05', 'Estratégia', '◆'], ['plano', '06', 'Fases e regras', '◇'], ['razao', '07', 'Livro-razão', '≣'], ['ajustes', '08', 'Ajustes', '⚙'],
+// com o banco conectado (Escrivão automático) "Registrar" sai do menu; sem banco, é o caminho do dia a dia
+const NAV_BASE = [
+  ['cockpit', 'Cockpit', '◎'], ['qg', 'QG', '⬢'], ['posicoes', 'Pelotões', '▤'], ['radar', 'Radar', '◉'], ['registrar', 'Registrar', '＋'],
+  ['estrategia', 'Estratégia', '◆'], ['plano', 'Fases e regras', '◇'], ['razao', 'Livro-razão', '≣'], ['ajustes', 'Ajustes', '⚙'],
 ];
+const navAtual = () => NAV_BASE.filter(([id]) => id !== 'registrar' || !S?.auditoria).map(([id, nome, ico], i) => [id, String(i + 1).padStart(2, '0'), nome, ico]);
 function frame(view, inner) {
   const feed = feedStatus();
   $app.innerHTML = `
@@ -206,15 +215,15 @@ function frame(view, inner) {
     <button type="button" class="escuta-ind" id="escuta-ind" ${ESCUTA ? '' : 'hidden'} data-estado="${ESCUTA?.estado || 'pausada'}"><i></i><span>escuta</span></button>
     <div class="clock"><b id="clk">--:--:--</b><small id="clkd"></small></div></header>${fita()}</div>
   <div class="shell">
-    <nav class="side" aria-label="Seções">${NAV.map(([id, n, t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><span>${n}</span><i aria-hidden="true">${i}</i><b>${t}</b></a>`).join('')}</nav>
+    <nav class="side" aria-label="Seções">${navAtual().map(([id, n, t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><span>${n}</span><i aria-hidden="true">${i}</i><b>${t}</b></a>`).join('')}</nav>
     <main id="conteudo">${updBanner()}${offline ? `<div class="banner">Sem conexão. Mostrando os dados de ${esc(new Date(S?.gerado_em).toLocaleString('pt-BR'))}.</div>` : ''}${inner}
       <p class="footer">Conteúdo informativo, não é recomendação de investimento. Confirme preços e datas-com antes de enviar ordens. Nenhuma ordem é enviada à corretora por este app.</p></main>
   </div>
-  <nav class="tabs" aria-label="Seções">${NAV.filter(n => PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><i aria-hidden="true">${i}</i>${id === 'qg' ? 'QG' : t}</a>`).join('')}
+  <nav class="tabs" aria-label="Seções">${navAtual().filter(n => PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}" ${view === id ? 'aria-current="page"' : ''}><i aria-hidden="true">${i}</i>${id === 'qg' ? 'QG' : t}</a>`).join('')}
     <button type="button" class="${PRINCIPAIS.includes(view) ? '' : 'on'}" id="mais" aria-haspopup="dialog" aria-expanded="false"><i aria-hidden="true">☰</i>Mais</button></nav>
   <div class="folha" id="folha" hidden><div class="folha-fundo" data-fecha></div><div class="folha-painel" role="dialog" aria-label="Mais seções">
     <div class="folha-alca" aria-hidden="true"></div>
-    ${NAV.filter(n => !PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}"><i aria-hidden="true">${i}</i>${t}</a>`).join('')}
+    ${navAtual().filter(n => !PRINCIPAIS.includes(n[0])).map(([id, , t, i]) => `<a href="#/${id}" class="${view === id ? 'on' : ''}"><i aria-hidden="true">${i}</i>${t}</a>`).join('')}
   </div></div>`;
   const folha = document.getElementById('folha'), mais = document.getElementById('mais');
   const abreFolha = (abrir) => { folha.hidden = !abrir; mais.setAttribute('aria-expanded', String(abrir)); };
@@ -838,7 +847,7 @@ function ajustes() {
         <form id="clif" class="inline"><label>Identificador<input name="slug" value="cliente-01" pattern="[a-z0-9-]{1,24}" maxlength="24" required></label><button class="btn ghost">Ver convite</button></form>
         <div id="cli-res"></div></div>`}
       ${DESK ? '' : `<div class="card" id="acesso-card"><h2>Formas de entrar</h2><p class="muted">Para entrar num aparelho novo sem pedir código: conta Google ou passkey (Face ID, digital, Windows Hello).</p>
-        <p id="acesso-st" class="faint">Carregando…</p><div class="actions"><div id="acesso-google" class="g-google"></div><button class="btn ghost" id="acesso-pk" ${temPasskey() ? '' : 'disabled'}>Criar passkey neste aparelho</button></div></div>`}
+        <p id="acesso-st" class="faint">Carregando…</p><div class="actions"><div id="acesso-apple"></div><div id="acesso-google" class="g-google"></div><button class="btn ghost" id="acesso-pk" ${temPasskey() ? '' : 'disabled'}>Criar passkey neste aparelho</button></div><div id="acesso-email" class="em-caixa" style="max-width:360px"></div></div>`}
       <div class="card" id="cerebro-card"><h2>Cérebro · Obsidian</h2><p class="muted">O Manuel lê as notas do seu cofre (teses, estudos, regras) para responder, escreve o diário do dia em <b>INSA Command/Diário</b> e usa esse diário como memória de longo prazo. O cofre fica no seu PC; a nuvem guarda só um índice das notas, só para o Manuel.</p>
         <p id="cerebro-st" class="faint">Carregando…</p>
         <div class="actions">${temCofreNoAparelho() ? '<button class="btn ghost" id="cerebro-pasta">Escolher pasta do cofre</button><button class="btn ghost" id="cerebro-sync">Sincronizar agora</button>' : ''}</div></div>
@@ -940,17 +949,33 @@ function ajustes() {
     e.preventDefault(); const box = document.getElementById('cli-res'); box.innerHTML = '<p class="faint">Consultando…</p>';
     try {
       const r = await api('/api/admin/convite', { method: 'POST', body: { slug: e.target.slug.value.trim().toLowerCase() } });
-      const msg = `Olá! O seu INSA Command está pronto.\n\n1) No iPhone, abra no Safari: ${r.url}\n   Toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n   No Android, abra no Chrome: ${r.url}\n   Menu ⋮ → Instalar app e abra pelo ícone INSA.\n   No PC com Windows, instale: https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n2) Código de convite: ${r.codigo}\n3) O Manuel, seu mentor, conduz o resto.\n\nGuarde este código: ele vale só para o primeiro aparelho.`;
+      const msg = `Olá! O seu INSA Command está pronto. O Manuel, o seu mentor financeiro, vai guiar você no primeiro acesso (uns 7 minutos).\n\n`
+        + `1) ABRA O APP\n`
+        + `• iPhone: abra no Safari ${r.url}, toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n`
+        + `• Android: abra no Chrome ${r.url}, menu ⋮ → Instalar app e abra pelo ícone INSA.\n`
+        + `• PC com Windows: instale https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n\n`
+        + `2) ENTRE COM O CONVITE\nCódigo: ${r.codigo}\nEle vale uma vez só, no primeiro aparelho.\n\n`
+        + `3) CRIE O SEU ACESSO\nEscolha como vai entrar daqui em diante: Apple, Google, e-mail (com código de verificação) ou Face ID/digital. Dica: use dois.\n\n`
+        + `4) MONTE A CARTEIRA COM O MANUEL\n• Já investe? Tenha à mão o app da corretora: para cada ativo, o código, a quantidade e o preço médio (ex.: ITUB4 · 100 · 31,50).\n`
+        + `• Começando do zero? O Manuel e o QG montam o seu núcleo inicial e mostram o primeiro aporte, passo a passo.\n\n`
+        + `Qualquer dúvida, é só perguntar ao Manuel dentro do app.`;
       box.innerHTML = `${r.no_ar ? `<p>${r.ja_ativado ? '<span class="tag">já ativada pelo cliente</span>' : '<span class="tag">no ar · aguardando o cliente</span>'}</p>` : ''}
         <p>Endereço: <code>${esc(r.url)}</code><br>Convite: <b class="ob-codigo">${esc(r.codigo)}</b></p>
-        <textarea readonly rows="9" style="width:100%">${esc(msg)}</textarea><div class="actions"><button type="button" class="btn ghost" id="cli-copiar">Copiar mensagem</button></div>`;
+        <textarea readonly rows="14" style="width:100%">${esc(msg)}</textarea><div class="actions"><button type="button" class="btn ghost" id="cli-copiar">Copiar mensagem</button></div>`;
       document.getElementById('cli-copiar').onclick = () => navigator.clipboard?.writeText(msg).then(() => toast('Mensagem copiada.'), () => toast('Selecione e copie o texto.'));
     } catch (err) { box.innerHTML = `<p class="faint">${esc(err.message)}</p>`; }
   });
   const acessoStatus = async () => {
     const el = document.getElementById('acesso-st'); if (!el) return;
     const m = await metodos().catch(() => null); if (!m) { el.textContent = 'Indisponível.'; return; }
-    el.innerHTML = `Google: ${m.google?.email ? `<b>${esc(m.google.email)}</b>` : 'não vinculado'} · Passkeys: <b>${m.passkeys}</b>`;
+    const st = (v) => v?.email ? `<b>${esc(v.email)}</b>` : 'não vinculado';
+    el.innerHTML = [m.apple_client_id ? `Apple: ${st(m.apple)}` : '', m.google_client_id ? `Google: ${st(m.google)}` : '', m.email_ativo ? `E-mail: ${st(m.email)}` : '', `Passkeys: <b>${m.passkeys}</b>`].filter(Boolean).join(' · ');
+    const ap = document.getElementById('acesso-apple');
+    if (ap && m.apple_client_id && !ap.childElementCount) botaoApple(ap, m.apple_client_id, { texto: m.apple ? 'Trocar conta Apple' : 'Vincular conta Apple', trocar: true,
+      aoConcluir: (r) => { toast(`Conta Apple vinculada: ${r.email}`); acessoStatus(); }, aoFalhar: (e) => toast(e.message) });
+    const em = document.getElementById('acesso-email');
+    if (em && m.email_ativo && !em.childElementCount) blocoEmail(em, { modo: 'vincular', email: m.email?.email || '',
+      aoConcluir: (r) => { toast(`E-mail validado: ${r.email}`); em.innerHTML = ''; acessoStatus(); }, aoFalhar: (e) => toast(e.message) });
     const g = document.getElementById('acesso-google');
     if (g && m.google_client_id && !g.childElementCount) botaoGoogle(g, m.google_client_id, { texto: m.google ? 'continue_with' : 'signup_with', trocar: true,
       aoConcluir: (r) => { toast(`Conta Google vinculada: ${r.email}`); acessoStatus(); }, aoFalhar: (e) => toast(e.message) }).catch(() => g.remove());
@@ -1743,9 +1768,14 @@ async function saudacaoDiaria(forcar = false) {
     const sd = await api('/api/manuel/saudacao');
     const h = new Date().getHours();
     const oi = h < 12 ? 'Bom dia' : h < 19 ? 'Boa tarde' : 'Boa noite';
-    const leitura = resumoFalado(sd.texto);
     const dia = Math.floor(Date.now() / 86400000);
-    const msg = `${oi}. ${leitura} ${MOTIVACAO[dia % MOTIVACAO.length]}`;
+    // carteira ainda vazia (começo do zero): no lugar de "patrimônio de R$ 0", a primeira missão
+    const vazio = !(S?.totais?.patrimonio > 0) && !(S?.posicoes || []).length;
+    const o = S?.ordem_mensal, nucleo = (S?.matriz?.regras?.blocos || []).flatMap(b => b.tickers || []);
+    const leitura = vazio
+      ? `${nucleo.length ? `A sua carteira está montada: ${nucleo.join(', ')}. ` : ''}A primeira missão é o primeiro aporte${o?.aporte ? ` de ${brl(o.aporte, 0)}` : ''}${o?.renda_fixa > 0 ? `: ${brl(o.renda_fixa, 0)} para a reserva` : ''}${o?.compra ? `${o?.renda_fixa > 0 ? ' e' : ':'} ${o.compra.qtd} ${o.compra.ticker} a até ${brl(o.compra.preco)}` : ''}. Abra a conta na corretora, faça o Pix e me conte quando comprar.`
+      : resumoFalado(sd.texto);
+    const msg = `${oi}${vazio && S?.perfil?.nome ? `, ${S.perfil.nome}` : ''}. ${leitura} ${MOTIVACAO[dia % MOTIVACAO.length]}`;
     if (!pref('rosto')) { falar(msg); return; }
     const r = abrirRostoManuel(); r.humor({ variacao_pct: sd.variacao_pct, alertas: sd.alertas });
     falar(msg, null, { tela: true });
