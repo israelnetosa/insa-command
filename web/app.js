@@ -3,6 +3,7 @@ import { ophanim, ligarOphanim } from './ophanim.js';
 import { paraFala, tomDaFala, VOZES_MASCULINAS } from '../src/fala.ts';
 import { ouvir, podeOuvir, interpretar, lerProposta, garantirMicrofone, abrirAjustesApp, masterizar, vozGuardada, guardarVoz } from './voz.js';
 import { boasVindas } from './onboarding.js';
+import { metodos, temPasskey, criarPasskey, entrarPasskey, botaoGoogle } from './acesso.js';
 import { sincronizarCerebro, escolherCofre, iniciarCerebro, temCofreNoAparelho } from './cerebro.js';
 import { abrirRosto, rostoAberto } from './rosto.js';
 import { ligarEscuta } from './escuta.js';
@@ -54,6 +55,24 @@ const EMBLEM = `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradien
 <circle cx="32" cy="33" r="6" fill="#ffb347"/><circle cx="32" cy="33" r="2.4" fill="#071016"/></svg>`;
 
 // ───────── portão (login / configuração) ─────────
+// Android/Chrome: guarda o convite de instalação do navegador para oferecer "Instalar app" no momento certo
+let PEDIDO_INSTALAR = null;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); PEDIDO_INSTALAR = e; window.INSA_PODE_INSTALAR = true; document.querySelectorAll('.instalar-android').forEach(b => b.hidden = false); });
+const ehAndroid = () => /android/i.test(navigator.userAgent);
+const appInstalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function bannerAndroid() {
+  if (!ehAndroid() || appInstalado()) return '';
+  return `<div class="instala-and"><b>Instale o app no Android</b><span class="faint">Ícone próprio, tela cheia e o Manuel sempre à mão.</span>
+    <button type="button" class="btn ghost instalar-android" ${PEDIDO_INSTALAR ? '' : 'hidden'}>Instalar app</button>
+    <span class="faint">No Chrome: menu <b>⋮</b> → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</span></div>`;
+}
+document.addEventListener('click', async (e) => {
+  if (!e.target.closest?.('.instalar-android') || !PEDIDO_INSTALAR) return;
+  PEDIDO_INSTALAR.prompt(); const r = await PEDIDO_INSTALAR.userChoice.catch(() => null); PEDIDO_INSTALAR = null;
+  window.INSA_PODE_INSTALAR = false;
+  if (r?.outcome === 'accepted') document.querySelectorAll('.instala-and, .instalar-android').forEach(x => x.remove());
+});
+
 async function gate() {
   let sess;
   try { sess = await api('/api/session'); } catch { sess = { autenticado: false, configurado: true }; }
@@ -75,9 +94,15 @@ async function gate() {
     document.getElementById('pular').onclick = () => { try { sessionStorage.setItem('insa.pular.instalar', '1'); } catch {} gate(); };
     return;
   }
+  const met = novo ? null : await metodos().catch(() => null);
+  const comGoogle = !!(met?.google_client_id && met?.google), comPasskey = !!(met?.passkeys && temPasskey());
+  const atalhos = comGoogle || comPasskey;
   $app.innerHTML = `<div class="gate"><div class="card"><div class="mira">${EMBLEM.replace('<svg', '<svg class="emb"')}</div>
     <div class="eyebrow" style="justify-content:center">INSA / Centro de comando</div>
-    <h1 style="margin-bottom:6px">${novo ? (cliente ? 'Bem-vindo ao comando' : 'Primeira conexão') : 'Conectar este aparelho'}</h1>
+    <h1 style="margin-bottom:6px">${novo ? (cliente ? 'Bem-vindo ao comando' : 'Primeira conexão') : atalhos ? 'Entrar' : 'Conectar este aparelho'}</h1>
+    ${bannerAndroid()}
+    ${atalhos ? `<div class="entrar-com">${comGoogle ? '<div id="g-google" class="g-google"></div>' : ''}${comPasskey ? '<button type="button" class="btn" id="g-pk" style="width:100%">Entrar com Face ID / digital</button>' : ''}</div>
+      <div class="ou"><span>ou com um código de 8 dígitos</span></div>` : ''}
     <p class="muted">${novo ? (cliente ? 'Digite o código de convite que você recebeu. Este aparelho passa a ser o do Comandante desta nuvem.' : 'Digite o código de configuração da sua nuvem (o INSA_SETUP_TOKEN que você criou no GitHub).') : 'Num aparelho já conectado, abra Ajustes → Aparelhos → Gerar código, e digite os 8 dígitos aqui.'}</p>
     <form id="parf">
       ${novo && cliente ? '<label>Código de convite<input name="cod" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" required></label><label style="margin-top:10px">Como o Manuel deve chamá-lo?<input name="nome" autocomplete="given-name" maxlength="40" placeholder="Seu nome" required></label>'
@@ -86,7 +111,14 @@ async function gate() {
       ${cliente && novo ? `<input type="hidden" name="rotulo" value="${esc(rotuloPadrao)}">` : `<label style="margin-top:10px">Nome deste aparelho<input name="rotulo" value="${esc(rotuloPadrao)}" maxlength="60"></label>`}
       <div class="actions"><button class="btn" style="width:100%">${novo ? (cliente ? 'Entrar' : 'Configurar e entrar') : 'Conectar'}</button></div></form>
     <p class="faint" id="msg" role="alert" style="margin-top:14px"></p></div></div>`;
-  const f = document.getElementById('parf'); f.cod.focus();
+  const f = document.getElementById('parf'); if (!atalhos) f.cod.focus();
+  const entrou = async () => { S = null; await boot(); route(location.hash.slice(2) || 'cockpit'); };
+  document.getElementById('g-pk')?.addEventListener('click', async (e) => {
+    const msg = document.getElementById('msg'); msg.textContent = ''; e.target.disabled = true;
+    try { await entrarPasskey(); await entrou(); } catch (err) { msg.textContent = err.message; e.target.disabled = false; }
+  });
+  if (comGoogle) botaoGoogle(document.getElementById('g-google'), met.google_client_id, { aoConcluir: entrou, aoFalhar: (err) => { document.getElementById('msg').textContent = err.message; } })
+    .catch(err => { document.getElementById('g-google').remove(); document.getElementById('msg').textContent = err.message; });
   f.onsubmit = async (e) => {
     e.preventDefault(); const b = f.querySelector('button'); const msg = document.getElementById('msg'); msg.textContent = ''; b.disabled = true;
     try {
@@ -730,6 +762,8 @@ function ajustes() {
         : DESK ? '' : `<div class="card" id="clientes-card"><h2>Clientes</h2><p class="muted">Cada cliente tem uma nuvem só dele (servidor e banco próprios). Digite o identificador da nuvem para ver o endereço, o código de convite e a mensagem pronta para enviar.</p>
         <form id="clif" class="inline"><label>Identificador<input name="slug" value="cliente-01" pattern="[a-z0-9-]{1,24}" maxlength="24" required></label><button class="btn ghost">Ver convite</button></form>
         <div id="cli-res"></div></div>`}
+      ${DESK ? '' : `<div class="card" id="acesso-card"><h2>Formas de entrar</h2><p class="muted">Para entrar num aparelho novo sem pedir código: conta Google ou passkey (Face ID, digital, Windows Hello).</p>
+        <p id="acesso-st" class="faint">Carregando…</p><div class="actions"><div id="acesso-google" class="g-google"></div><button class="btn ghost" id="acesso-pk" ${temPasskey() ? '' : 'disabled'}>Criar passkey neste aparelho</button></div></div>`}
       <div class="card" id="cerebro-card"><h2>Cérebro · Obsidian</h2><p class="muted">O Manuel lê as notas do seu cofre (teses, estudos, regras) para responder, escreve o diário do dia em <b>INSA Command/Diário</b> e usa esse diário como memória de longo prazo. O cofre fica no seu PC; a nuvem guarda só um índice das notas, só para o Manuel.</p>
         <p id="cerebro-st" class="faint">Carregando…</p>
         <div class="actions">${temCofreNoAparelho() ? '<button class="btn ghost" id="cerebro-pasta">Escolher pasta do cofre</button><button class="btn ghost" id="cerebro-sync">Sincronizar agora</button>' : ''}</div></div>
@@ -831,12 +865,25 @@ function ajustes() {
     e.preventDefault(); const box = document.getElementById('cli-res'); box.innerHTML = '<p class="faint">Consultando…</p>';
     try {
       const r = await api('/api/admin/convite', { method: 'POST', body: { slug: e.target.slug.value.trim().toLowerCase() } });
-      const msg = `Olá! O seu INSA Command está pronto.\n\n1) No iPhone, abra no Safari: ${r.url}\n   Toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n   No PC com Windows, instale: https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n2) Código de convite: ${r.codigo}\n3) O Manuel, seu mentor, conduz o resto.\n\nGuarde este código: ele vale só para o primeiro aparelho.`;
+      const msg = `Olá! O seu INSA Command está pronto.\n\n1) No iPhone, abra no Safari: ${r.url}\n   Toque em Compartilhar → Adicionar à Tela de Início e abra pelo ícone INSA.\n   No Android, abra no Chrome: ${r.url}\n   Menu ⋮ → Instalar app e abra pelo ícone INSA.\n   No PC com Windows, instale: https://github.com/israelnetosa/insa-command/releases/latest e escolha "Tenho um convite".\n2) Código de convite: ${r.codigo}\n3) O Manuel, seu mentor, conduz o resto.\n\nGuarde este código: ele vale só para o primeiro aparelho.`;
       box.innerHTML = `${r.no_ar ? `<p>${r.ja_ativado ? '<span class="tag">já ativada pelo cliente</span>' : '<span class="tag">no ar · aguardando o cliente</span>'}</p>` : ''}
         <p>Endereço: <code>${esc(r.url)}</code><br>Convite: <b class="ob-codigo">${esc(r.codigo)}</b></p>
         <textarea readonly rows="9" style="width:100%">${esc(msg)}</textarea><div class="actions"><button type="button" class="btn ghost" id="cli-copiar">Copiar mensagem</button></div>`;
       document.getElementById('cli-copiar').onclick = () => navigator.clipboard?.writeText(msg).then(() => toast('Mensagem copiada.'), () => toast('Selecione e copie o texto.'));
     } catch (err) { box.innerHTML = `<p class="faint">${esc(err.message)}</p>`; }
+  });
+  const acessoStatus = async () => {
+    const el = document.getElementById('acesso-st'); if (!el) return;
+    const m = await metodos().catch(() => null); if (!m) { el.textContent = 'Indisponível.'; return; }
+    el.innerHTML = `Google: ${m.google?.email ? `<b>${esc(m.google.email)}</b>` : 'não vinculado'} · Passkeys: <b>${m.passkeys}</b>`;
+    const g = document.getElementById('acesso-google');
+    if (g && m.google_client_id && !g.childElementCount) botaoGoogle(g, m.google_client_id, { texto: m.google ? 'continue_with' : 'signup_with', trocar: true,
+      aoConcluir: (r) => { toast(`Conta Google vinculada: ${r.email}`); acessoStatus(); }, aoFalhar: (e) => toast(e.message) }).catch(() => g.remove());
+  };
+  acessoStatus();
+  document.getElementById('acesso-pk')?.addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try { await criarPasskey(); toast('Passkey criada neste aparelho.'); acessoStatus(); } catch (err) { toast(err.message); } finally { e.target.disabled = false; }
   });
   const cerebroStatus = async (extra = '') => {
     const el = document.getElementById('cerebro-st'); if (!el) return;

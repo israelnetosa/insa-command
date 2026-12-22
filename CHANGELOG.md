@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.37.0 — Formas de entrar e Android
+- Passkey (Face ID, digital, Windows Hello): criada no primeiro acesso ou em Ajustes → Formas de entrar; a tela de login oferece "Entrar com Face ID / digital".
+- "Continuar com Google": verificação do token no servidor (assinatura, emissor, audiência, validade, e-mail verificado); vincula a conta ao Comandante e permite entrar em aparelhos novos. Ativa quando a nuvem tem GOOGLE_CLIENT_ID.
+- Primeiro acesso ganhou o passo "A sua chave de entrada" (8 passos).
+- Android: instruções no primeiro acesso, faixa "Instale o app" na entrada com o botão de instalação do Chrome, e a mensagem do convite inclui o Android.
+
 ## 2.36.0 — Primeiro cliente: nuvem própria, convite e onboarding com o Manuel
 - Nuvem por cliente (workflow "Nuvens de clientes" + clientes.json): servidor e banco D1 só dele, edição "cliente", atualizada junto com cada versão.
 - Convite: código derivado do código do dono (sem segredo novo, nada em log); o dono vê endereço, convite e a mensagem pronta em Ajustes → Clientes.

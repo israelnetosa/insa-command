@@ -1,5 +1,6 @@
 // Primeiro acesso de um cliente: o Manuel conduz, passo a passo, com voz e texto.
 // Nada é gravado no razão até o último passo, e só depois de o cliente aceitar os termos.
+import { metodos, temPasskey, criarPasskey, botaoGoogle } from './acesso.js';
 
 const BANCOS = ['ITUB4', 'ITUB3', 'BBAS3', 'BBDC4', 'BBDC3', 'SANB11', 'BPAC11', 'ABCB4', 'BRSR6', 'BBSE3', 'CXSE3', 'ITSA4', 'ITSA3', 'BPAN4'];
 const ENERGIA = ['TAEE11', 'TAEE4', 'CMIG4', 'CMIG3', 'EQTL3', 'CPLE6', 'CPLE3', 'ISAE4', 'TRPL4', 'EGIE3', 'ALUP11', 'AURE3', 'CPFE3', 'ENGI11', 'NEOE3', 'SAPR11', 'SAPR4', 'SBSP3', 'CSMG3', 'ELET3', 'ELET6'];
@@ -23,6 +24,7 @@ export function passosOnboarding(nome) {
   const n = nome || 'Comandante';
   return [
     { id: 'ola', titulo: `Olá, ${n}.`, fala: `Olá, ${n}. Eu sou o Manuel, o seu mentor financeiro aqui no INSA Command. A partir de agora eu cuido dos números, das regras e da disciplina, para que cada real seu trabalhe com método. Vamos montar o seu centro de comando juntos. Leva uns cinco minutos.` },
+    { id: 'conta', titulo: 'A sua chave de entrada', fala: `Primeiro, a sua chave. O convite só serve uma vez. Escolha como vai entrar daqui em diante: com a sua conta Google, ou com o Face ID e a digital deste aparelho. Pode usar os dois: quanto mais simples for entrar, mais presente eu estou.` },
     { id: 'termos', titulo: 'Como eu trabalho', fala: `Antes de tudo, o combinado entre nós. Eu organizo, calculo e ensino. Eu nunca envio ordens à corretora e nunca movo o seu dinheiro. As sugestões seguem um método com travas de segurança, mas a decisão é sempre sua. Se estiver de acordo, marque o aceite e seguimos.` },
     { id: 'ritmo', titulo: 'O seu ritmo', fala: `Agora, o seu ritmo. Quanto você consegue aportar, no mínimo, todo mês? E qual renda mensal em dividendos é a sua meta? Não precisa ser perfeito: a meta é a bússola, e o hábito é o motor.` },
     { id: 'carteira', titulo: 'A sua carteira', fala: `Mostre-me o que você já tem. Para cada ativo, o código, a quantidade e o preço médio que a sua corretora informa. Eu coloco cada um no bloco certo do método. Se está começando do zero, melhor ainda: começamos sem vícios.` },
@@ -52,6 +54,11 @@ export function boasVindas(ctx) {
   const corpo = (p) => {
     switch (p.id) {
       case 'ola': return `<p class="ob-txt">${esc(p.fala)}</p>`;
+      case 'conta': return `<div class="ob-contas">
+          <div class="card"><h3>Conta Google</h3><p class="faint">Entre em qualquer aparelho com o Google.</p><div id="ob-google" class="g-google"><span class="faint">Carregando…</span></div><p class="ob-ok" id="ob-google-ok"></p></div>
+          <div class="card"><h3>Face ID / digital</h3><p class="faint">Uma passkey guardada neste aparelho (e no iCloud ou no Google, se estiver ativo).</p>
+            <button type="button" class="btn ghost" id="ob-pk" ${temPasskey() ? '' : 'disabled'}>${temPasskey() ? 'Criar passkey neste aparelho' : 'Este navegador não suporta passkey'}</button><p class="ob-ok" id="ob-pk-ok"></p></div></div>
+        <p class="faint">Sem nenhum dos dois, você ainda entra com um código de 8 dígitos gerado num aparelho já conectado.</p>`;
       case 'termos': return `<ul class="ob-lista">
           <li><b>Organizo e calculo.</b> Patrimônio, renda, preço médio, travas e ordem de aporte saem do seu razão.</li>
           <li><b>Nunca envio ordens</b> à corretora nem movo dinheiro. Você executa onde investe.</li>
@@ -67,12 +74,17 @@ export function boasVindas(ctx) {
         <div id="ob-poss">${rasc.posicoes.map(linhaPos).join('')}</div>
         <div class="actions"><button type="button" class="btn ghost" id="ob-add">＋ Adicionar ativo</button><button type="button" class="btn ghost" id="ob-zero">Começo do zero</button></div>
         <p class="faint">Use a quantidade e o preço médio da sua corretora. O bloco é sugerido automaticamente; ajuste se precisar.</p>`;
-      case 'aparelhos': return `<div class="grid g2">
+      case 'aparelhos': return `<div class="grid g3 ob-aps">
           <div class="card ob-ap"><h3>iPhone</h3><ol class="ob-lista">
             <li>Abra este endereço no <b>Safari</b>: <code>${esc(location.origin)}</code></li>
             <li>Toque em <b>Compartilhar</b> (o quadrado com a seta) → <b>Adicionar à Tela de Início</b>.</li>
             <li>Abra pelo ícone <b>INSA</b>. Se pedir código, gere um abaixo.</li></ol>
             ${iOS() && !instalado() ? '<p class="tag espera">Você está no Safari agora: instale pelo passo 2 e continue pelo ícone.</p>' : ''}</div>
+          <div class="card ob-ap"><h3>Android</h3><ol class="ob-lista">
+            <li>Abra este endereço no <b>Chrome</b>: <code>${esc(location.origin)}</code></li>
+            <li>Toque no menu <b>⋮</b> → <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).</li>
+            <li>Abra pelo ícone <b>INSA</b>: a sessão do Chrome continua valendo.</li></ol>
+            <button type="button" class="btn ghost instalar-android" hidden>Instalar app agora</button></div>
           <div class="card ob-ap"><h3>PC com Windows</h3><ol class="ob-lista">
             <li>Baixe o instalador: <a href="https://github.com/israelnetosa/insa-command/releases/latest" target="_blank" rel="noopener noreferrer">INSA Command para Windows</a> (arquivo <b>INSA-Command-Setup.exe</b>).</li>
             <li>Ao abrir, escolha <b>Tenho um convite / Conectar à minha nuvem</b>.</li>
@@ -135,10 +147,29 @@ export function boasVindas(ctx) {
       <div class="actions ob-nav">${k > 0 && p.id !== 'fim' ? '<button type="button" class="btn ghost" id="ob-volta">Voltar</button>' : ''}
         <button type="button" class="btn" id="ob-vai">${p.id === 'ola' ? 'Começar' : p.id === 'fim' ? 'Entrar no comando' : 'Continuar'}</button></div></div>`);
     if (vozLigada) falar(p.fala, null, { tela: false });
+    if (window.INSA_PODE_INSTALAR) document.querySelectorAll('.instalar-android').forEach(b => { b.hidden = false; });
     document.getElementById('ob-voz').onclick = () => { vozLigada = true; falar(p.fala, null, { tela: false }); document.getElementById('ob-voz').textContent = '🔊 ouvir'; };
     document.getElementById('ob-volta')?.addEventListener('click', () => { lerCampos(p.id); pararFala(); k--; desenhar(); });
     document.getElementById('ob-vai').onclick = avancar;
     document.querySelectorAll('.ob-corpo input, .ob-corpo select').forEach(el => el.addEventListener('input', () => { document.getElementById('ob-erro').textContent = ''; }));
+    if (p.id === 'conta') {
+      const ok = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; rasc.conta = true; guardar(); };
+      metodos().then(m => {
+        const caixaG = document.getElementById('ob-google'); if (!caixaG) return;
+        if (m.google?.email) ok('ob-google-ok', `✓ Vinculada: ${m.google.email}`);
+        if (m.passkeys) ok('ob-pk-ok', `✓ ${m.passkeys} passkey(s) criada(s)`);
+        if (!m.google_client_id) { caixaG.innerHTML = '<span class="faint">Ainda não disponível nesta nuvem.</span>'; return; }
+        caixaG.innerHTML = '';
+        botaoGoogle(caixaG, m.google_client_id, { texto: 'signup_with',
+          aoConcluir: (r) => ok('ob-google-ok', `✓ Vinculada: ${r.email}`), aoFalhar: (e) => { document.getElementById('ob-erro').textContent = e.message; } })
+          .catch(e => { caixaG.innerHTML = `<span class="faint">${esc(e.message)}</span>`; });
+      }).catch(() => null);
+      document.getElementById('ob-pk')?.addEventListener('click', async (e) => {
+        e.target.disabled = true;
+        try { await criarPasskey(); ok('ob-pk-ok', '✓ Passkey criada. Da próxima vez, entre com o Face ID ou a digital.'); }
+        catch (err) { document.getElementById('ob-erro').textContent = err.message; } finally { e.target.disabled = false; }
+      });
+    }
     if (p.id === 'carteira') {
       const caixa = document.getElementById('ob-poss');
       const ligar = () => caixa.querySelectorAll('.ob-pos').forEach(l => {

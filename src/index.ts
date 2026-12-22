@@ -17,8 +17,8 @@ import { seedMovements, seedAssets, seedSettings, validarMigracao } from './seed
 
 const SECURITY_HEADERS: Record<string, string> = {
   'Content-Security-Policy': [
-    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://cdn.pluggy.ai", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
-    "img-src 'self' data: https://*.pluggy.ai", "connect-src 'self' https://*.pluggy.ai", "frame-src https://*.pluggy.ai", "media-src 'self' blob:", "worker-src 'self' blob:",
+    "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval' https://cdn.pluggy.ai https://accounts.google.com/gsi/client", "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style", "font-src 'self'",
+    "img-src 'self' data: https://*.pluggy.ai https://*.googleusercontent.com", "connect-src 'self' https://*.pluggy.ai https://accounts.google.com/gsi/", "frame-src https://*.pluggy.ai https://accounts.google.com/gsi/", "media-src 'self' blob:", "worker-src 'self' blob:",
     "manifest-src 'self'", "frame-ancestors 'none'", "base-uri 'none'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
   'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
