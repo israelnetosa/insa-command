@@ -1,6 +1,6 @@
 // Primeiro acesso de um cliente: o Manuel conduz, passo a passo, com voz e texto.
 // Nada é gravado no razão até o último passo, e só depois de o cliente aceitar os termos.
-import { metodos, temPasskey, criarPasskey, botaoGoogle, botaoApple, blocoEmail } from './acesso.js';
+import { metodos, temPasskey, criarPasskey, botaoGoogle } from './acesso.js';
 
 const BANCOS = ['ITUB4', 'ITUB3', 'BBAS3', 'BBDC4', 'BBDC3', 'SANB11', 'BPAC11', 'ABCB4', 'BRSR6', 'BBSE3', 'CXSE3', 'ITSA4', 'ITSA3', 'BPAN4'];
 const ENERGIA = ['TAEE11', 'TAEE4', 'CMIG4', 'CMIG3', 'EQTL3', 'CPLE6', 'CPLE3', 'ISAE4', 'TRPL4', 'EGIE3', 'ALUP11', 'AURE3', 'CPFE3', 'ENGI11', 'NEOE3', 'SAPR11', 'SAPR4', 'SBSP3', 'CSMG3', 'ELET3', 'ELET6'];
@@ -24,7 +24,7 @@ export function passosOnboarding(nome) {
   const n = nome || 'Comandante';
   return [
     { id: 'ola', titulo: `Olá, ${n}.`, fala: `Olá, ${n}. Eu sou o Manuel, o seu mentor financeiro aqui no INSA Command. Eu e a equipe do QG fazemos o trabalho pesado: estudamos o mercado, montamos a sua carteira com método e dizemos, todo mês, o que comprar e porquê. Você decide e executa. Em uns sete minutos deixamos tudo pronto.` },
-    { id: 'conta', titulo: 'Crie o seu acesso', fala: `Escolha como vai entrar daqui em diante. Um toque e pronto.` },
+    { id: 'conta', titulo: 'Crie o seu acesso', fala: `Agora, o seu acesso. Um toque com o Face ID ou a digital e pronto: sem senha para lembrar.` },
     { id: 'termos', titulo: 'Como eu trabalho', fala: `Antes de tudo, o combinado entre nós. Eu organizo, calculo e ensino. Eu nunca envio ordens à corretora e nunca movo o seu dinheiro. As sugestões seguem um método com travas de segurança, mas a decisão é sempre sua. Se estiver de acordo, marque o aceite e seguimos.` },
     { id: 'ritmo', titulo: 'O seu ritmo', fala: `Agora, o seu ritmo. Quanto você consegue investir, no mínimo, todo mês? E qual renda mensal em dividendos é a sua meta? Não precisa ser perfeito: a meta é a bússola, e o hábito é o motor. Repare no exemplo ao lado: é a bola de neve.` },
     { id: 'carteira', titulo: 'A sua carteira', fala: `Agora, a carteira. Se você já investe, mostre-me o que tem e eu coloco cada ativo no bloco certo do método. Se está começando do zero, melhor ainda: eu e o QG montamos o seu núcleo inicial com os dados de hoje e mostramos o primeiro aporte, passo a passo.` },
@@ -113,20 +113,17 @@ export function boasVindas(ctx) {
     switch (p.id) {
       case 'ola': return `<p class="ob-txt">${esc(p.fala)}</p>
         <div class="ob-exemplo"><div class="eyebrow">O que vamos fazer</div><ol class="ob-lista">
-          <li><b>Criar o seu acesso</b> (Apple, Google, e-mail ou Face ID).</li><li><b>Combinar as regras</b> do jogo.</li>
+          <li><b>Criar o seu acesso</b> com o Face ID ou a digital.</li><li><b>Combinar as regras</b> do jogo.</li>
           <li><b>Definir o seu ritmo</b>: quanto investe por mês e a meta de renda.</li><li><b>Montar a carteira</b>: a sua atual ou, do zero, o núcleo que o QG escolhe.</li>
           <li><b>Instalar</b> no celular e no computador.</li></ol>
           <p class="faint">Tenha à mão: o app da corretora (se já investe) e uma ideia de quanto pode investir por mês.</p></div>`;
       case 'conta': return `<div class="ob-acesso">
           <div id="ob-vinc" class="ob-vinc" hidden></div>
-          <div id="ob-apple" class="ob-prov"></div>
+          ${temPasskey() ? `<button type="button" class="btn ob-pk-btn" id="ob-pk">Criar acesso com Face ID / digital</button>
+          <p class="faint ob-acesso-nota">Fica guardado no seu <b>iCloud</b> (iPhone, iPad, Mac) ou na sua <b>conta Google</b> (Android): entra em qualquer aparelho seu, sem senha.</p>`
+            : '<p class="faint">Este navegador não cria passkey. Abra pelo Safari (iPhone) ou pelo Chrome (Android/PC).</p>'}
           <div id="ob-google" class="ob-prov g-google"></div>
-          <button type="button" class="linkbtn ob-outras" id="ob-outras">Outras formas: e-mail ou Face ID / digital</button>
-          <div id="ob-outras-box" class="ob-outras-box" hidden>
-            <div id="ob-email" class="em-caixa"></div>
-            <button type="button" class="btn ghost" id="ob-pk" style="width:100%" ${temPasskey() ? '' : 'hidden'}>Usar Face ID / digital deste aparelho</button>
-          </div>
-          <p class="faint ob-acesso-nota">O convite vale uma vez só: sem isto, você não entra de novo.</p></div>`;
+          <p class="faint ob-acesso-nota">O convite vale uma vez só: sem este passo, você não entra de novo.</p></div>`;
       case 'termos': return `<ul class="ob-lista">
           <li><b>Organizo e calculo.</b> Patrimônio, renda, preço médio, travas e ordem de aporte saem do seu razão.</li>
           <li><b>Nunca envio ordens</b> à corretora nem movo dinheiro. Você executa onde investe.</li>
@@ -157,7 +154,7 @@ export function boasVindas(ctx) {
           <div class="card ob-ap"><h3>iPhone</h3><ol class="ob-lista">
             <li>Abra este endereço no <b>Safari</b>: <code>${esc(location.origin)}</code></li>
             <li>Toque em <b>Compartilhar</b> (o quadrado com a seta) → <b>Adicionar à Tela de Início</b>.</li>
-            <li>Abra pelo ícone <b>INSA</b> e entre com a Apple, o Google, o e-mail ou o código abaixo.</li></ol>
+            <li>Abra pelo ícone <b>INSA</b> e entre com o Face ID (ou com o código abaixo).</li></ol>
             ${iOS() && !instalado() ? '<p class="tag espera">Você está no Safari agora: instale pelo passo 2 e continue pelo ícone.</p>' : ''}</div>
           <div class="card ob-ap"><h3>Android</h3><ol class="ob-lista">
             <li>Abra este endereço no <b>Chrome</b>: <code>${esc(location.origin)}</code></li>
@@ -209,7 +206,7 @@ export function boasVindas(ctx) {
   };
 
   const validar = (id) => {
-    if (id === 'conta' && !rasc.conta && metodosDisp) return 'Crie pelo menos uma forma de entrar (Apple, Google, e-mail ou Face ID): o convite não serve uma segunda vez.';
+    if (id === 'conta' && !rasc.conta && metodosDisp) return 'Crie o acesso com o Face ID ou a digital: o convite não serve uma segunda vez.';
     if (id === 'termos' && !document.getElementById('ob-aceito').checked) return 'Para seguir, aceite os termos de uso.';
     if (id === 'ritmo' && num(rasc.aporte_minimo) < 0) return 'Aporte inválido.';
     if (id === 'carteira' && !rasc.modo) return 'Escolha: começo do zero ou já invisto.';
@@ -246,31 +243,19 @@ export function boasVindas(ctx) {
     document.querySelectorAll('.ob-corpo input, .ob-corpo select').forEach(el => el.addEventListener('input', () => { erroEl().textContent = ''; }));
     if (p.id === 'conta') {
       const vinc = document.getElementById('ob-vinc'), feitos = new Set();
-      const ok = (rotulo, quem) => {
-        feitos.add(`${rotulo}${quem ? ` · ${quem}` : ''}`); rasc.conta = true; guardar(); erroEl().textContent = '';
-        vinc.hidden = false; vinc.innerHTML = [...feitos].map(x => `<div class="ob-vinc-l">✓ ${esc(x)}</div>`).join('');
-        const vai = document.getElementById('ob-vai'); vai.textContent = 'Continuar'; vai.classList.add('pronto');
-      };
+      const ok = (t) => { feitos.add(t); rasc.conta = true; guardar(); erroEl().textContent = ''; vinc.hidden = false; vinc.innerHTML = [...feitos].map(x => `<div class="ob-vinc-l">✓ ${esc(x)}</div>`).join(''); };
       const falha = (e) => { if (e.message !== 'Cancelado.') erroEl().textContent = e.message; };
-      const outras = () => { document.getElementById('ob-outras-box').hidden = false; document.getElementById('ob-outras').hidden = true; };
-      document.getElementById('ob-outras').onclick = outras;
       metodos().then(m => {
         metodosDisp = m;
-        if (m.apple?.email) ok('Apple', m.apple.email);
-        if (m.google?.email) ok('Google', m.google.email);
-        if (m.email?.email) ok('E-mail', m.email.email);
-        if (m.passkeys) ok('Face ID / digital', `${m.passkeys} aparelho(s)`);
-        const ca = document.getElementById('ob-apple'), cg = document.getElementById('ob-google'), ce = document.getElementById('ob-email');
-        if (m.apple_client_id) botaoApple(ca, m.apple_client_id, { texto: 'Continuar com a Apple', aoConcluir: (r) => ok('Apple', r.email), aoFalhar: falha }); else ca.remove();
-        if (m.google_client_id) botaoGoogle(cg, m.google_client_id, { texto: 'continue_with', aoConcluir: (r) => ok('Google', r.email), aoFalhar: falha }).catch(() => cg.remove()); else cg.remove();
-        if (m.email_ativo && !m.email?.email) blocoEmail(ce, { modo: 'vincular', aoConcluir: (r) => { ce.innerHTML = ''; ok('E-mail', r.email); }, aoFalhar: falha }); else ce.remove();
-        // sem Apple nem Google nesta nuvem: as outras formas já aparecem abertas
-        if (!m.apple_client_id && !m.google_client_id) outras();
-        if (!m.google_client_id && !m.apple_client_id && !m.email_ativo && !temPasskey()) metodosDisp = null;
-      }).catch(() => { metodosDisp = null; outras(); });
+        if (m.passkeys) { ok(`Face ID / digital ativo (${m.passkeys} aparelho${m.passkeys > 1 ? 's' : ''})`); const b = document.getElementById('ob-pk'); if (b) b.hidden = true; }
+        if (m.google?.email) ok(`Google: ${m.google.email}`);
+        const cg = document.getElementById('ob-google');
+        if (m.google_client_id) botaoGoogle(cg, m.google_client_id, { texto: 'continue_with', aoConcluir: (r) => ok(`Google: ${r.email}`), aoFalhar: falha }).catch(() => cg.remove()); else cg.remove();
+        if (!m.google_client_id && !temPasskey()) metodosDisp = null;
+      }).catch(() => { metodosDisp = null; });
       document.getElementById('ob-pk')?.addEventListener('click', async (e) => {
         e.target.disabled = true;
-        try { await criarPasskey(); ok('Face ID / digital', 'este aparelho'); } catch (err) { falha(err); } finally { e.target.disabled = false; }
+        try { await criarPasskey(); ok('Face ID / digital ativo neste aparelho'); e.target.hidden = true; } catch (err) { falha(err); } finally { e.target.disabled = false; }
       });
     }
     if (p.id === 'ritmo') {

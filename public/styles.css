@@ -1132,12 +1132,8 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 .aud-dia { font: 600 12px var(--mono); color: var(--tx3); margin-right: 8px; }
 .aud-motivo { display: block; font-size: 12px; color: var(--reator); margin-top: 2px; }
 .auditoria .aud-bloco.auto li { border-color: var(--borda, var(--line)); }
-/* Entrar com a Apple e com e-mail */
-.btn-apple { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; max-width: 320px; min-height: 44px; padding: 0 18px;
-  border-radius: 999px; border: 1px solid #fff2; background: #000; color: #fff; font: 600 15px/1 -apple-system, 'SF Pro Text', system-ui, sans-serif; cursor: pointer; }
-.btn-apple:hover { background: #111; } .btn-apple:disabled { opacity: .6; }
+/* Formas de entrar */
 .entrar-com { display: grid; gap: 10px; justify-items: center; }
-.entrar-com .em-caixa { width: 100%; max-width: 320px; text-align: left; }
 /* Onboarding: exemplos, começo do zero */
 .ob-exemplo { border: 1px solid rgba(255,179,71,.28); background: rgba(255,179,71,.05); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
 .ob-exemplo p { margin: 0; }
@@ -1160,11 +1156,10 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 /* Onboarding: acesso objetivo (Apple e Google em destaque) */
 .ob-acesso { display: grid; gap: 12px; justify-items: center; max-width: 320px; width: 100%; margin: 6px auto 0; }
 .ob-acesso .ob-prov { width: 100%; display: flex; justify-content: center; }
-.ob-acesso .btn-apple { max-width: none; min-height: 48px; font-size: 16px; }
+.ob-pk-btn { width: 100%; min-height: 50px; font-size: 15px; }
 .ob-acesso .g-google { min-height: 44px; }
-.ob-outras { font-size: 14px; }
-.ob-outras-box { width: 100%; display: grid; gap: 10px; padding-top: 4px; border-top: 1px solid var(--borda, var(--line)); }
 .ob-vinc { width: 100%; border: 1px solid rgba(92,255,176,.35); background: rgba(92,255,176,.06); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
 .ob-vinc-l { color: #7ee2a8; font-weight: 600; }
 .ob-acesso-nota { text-align: center; margin: 2px 0 0; font-size: 12.5px; }
 .ob-acesso [hidden], .entrar-com [hidden] { display: none !important; }
+.ob-acesso .btn[hidden] { display: none !important; }

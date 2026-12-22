@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.44.2 · 22/12/2026
+- Acesso simples: Face ID / digital (passkey) é o caminho principal. Fica guardado no iCloud (iPhone, iPad, Mac) ou na conta Google (Android), sem senha e sem configuração extra. O Google continua como opção quando a nuvem tiver o ID configurado.
+- Removidos "Entrar com a Apple" e o e-mail com código (exigiam conta paga de desenvolvedor e domínio próprio).
+
 ## 2.44.1 · 22/12/2026
 - Primeiro acesso: o passo "Crie o seu acesso" ficou objetivo. "Continuar com a Apple" e "Continuar com o Google" em destaque, um embaixo do outro; e-mail e Face ID/digital em "Outras formas". As contas vinculadas aparecem numa faixa verde.
 

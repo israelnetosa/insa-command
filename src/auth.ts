@@ -7,7 +7,7 @@ import {
   generateAuthenticationOptions, verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
-import { verificarIdToken, type Provedor } from './google.ts';
+import { verificarGoogle } from './google.ts';
 
 export interface Env {
   DB: D1Database;
@@ -24,11 +24,6 @@ export interface Env {
   EDICAO?: string;
   /** ID do cliente OAuth do Google (público). Sem ele, o botão "Continuar com Google" não aparece. */
   GOOGLE_CLIENT_ID?: string;
-  /** Services ID do "Entrar com a Apple" (público). Sem ele, o botão da Apple não aparece. */
-  APPLE_CLIENT_ID?: string;
-  /** Envio do código de verificação por e-mail (Resend). Sem a chave, o cadastro por e-mail não aparece. */
-  RESEND_API_KEY?: string;
-  EMAIL_DE?: string;       // remetente verificado, ex.: "INSA Command <acesso@seudominio.com>"
   /** Presente só no app de Windows: troca passkey + cookie por bloqueio local com PIN. */
   DESKTOP?: {
     session(): Promise<Record<string, unknown>>;
@@ -283,86 +278,30 @@ export async function handleAuth(req: Request, env: Env, path: string): Promise<
     const g = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'google'`).first<{ valor: string }>();
     const gv = g ? JSON.parse(g.valor) : null;
     const logado = !!(await currentSession(req, env));
-    const ler = async (k: string) => { const r = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = ?`).bind(k).first<{ valor: string }>(); return r ? JSON.parse(r.valor) : null; };
-    const av = await ler('apple'), ev = await ler('email');
-    const mostra = (v: any) => v ? (logado ? { email: v.email || '(e-mail oculto pela Apple)' } : { vinculado: true }) : null;
-    return json({ google_client_id: env.GOOGLE_CLIENT_ID?.trim() || null, apple_client_id: env.APPLE_CLIENT_ID?.trim() || null, email_ativo: !!env.RESEND_API_KEY,
-      passkeys: n?.n ?? 0, google: mostra(gv), apple: mostra(av), email: mostra(ev) });
+    return json({ google_client_id: env.GOOGLE_CLIENT_ID?.trim() || null, passkeys: n?.n ?? 0, google: gv ? (logado ? { email: gv.email } : { vinculado: true }) : null });
   }
 
-  // Continuar com Google / com a Apple: com sessão, vincula a conta ao Comandante; sem sessão, entra se for a conta vinculada.
-  const prov = path === '/api/auth/google' ? 'google' : path === '/api/auth/apple' ? 'apple' : null;
-  if (prov && req.method === 'POST') {
-    const P: Provedor = prov, nomeP = P === 'google' ? 'Google' : 'Apple', clientId = (P === 'google' ? env.GOOGLE_CLIENT_ID : env.APPLE_CLIENT_ID)?.trim();
-    if (!clientId) return json({ erro: `Entrar com ${nomeP === 'Google' ? 'o Google' : 'a Apple'} não está ativo nesta nuvem.` }, 404);
-    if (await tentativasRecentes(env, `${P}_recusado`) >= 10) return json({ erro: 'Muitas tentativas. Aguarde 1 hora.' }, 429);
+  // Continuar com Google: com sessão, vincula a conta Google ao Comandante; sem sessão, entra se for a conta vinculada.
+  if (path === '/api/auth/google' && req.method === 'POST') {
+    const clientId = env.GOOGLE_CLIENT_ID?.trim();
+    if (!clientId) return json({ erro: 'Login com Google não está ativo nesta nuvem.' }, 404);
+    if (await tentativasRecentes(env, 'google_recusado') >= 10) return json({ erro: 'Muitas tentativas. Aguarde 1 hora.' }, 429);
     const b: any = await req.json().catch(() => ({}));
     let conta;
-    try { conta = await verificarIdToken(P, String(b.credential ?? ''), clientId); }
-    catch (e) { await audit(env, `${P}_recusado`, { motivo: (e as Error).message }); return json({ erro: (e as Error).message }, 401); }
+    try { conta = await verificarGoogle(String(b.credential ?? ''), clientId); }
+    catch (e) { await audit(env, 'google_recusado', { motivo: (e as Error).message }); return json({ erro: (e as Error).message }, 401); }
     const sessao = await currentSession(req, env);
-    const g = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = ?`).bind(P).first<{ valor: string }>();
+    const g = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'google'`).first<{ valor: string }>();
     const vinc = g ? JSON.parse(g.valor) : null;
     if (sessao) {
-      if (vinc && vinc.sub !== conta.sub && !b.trocar) return json({ erro: `Já existe outra conta ${nomeP} vinculada${vinc.email ? ` (${vinc.email})` : ''}.`, trocar: true }, 409);
-      // a Apple só envia o e-mail no primeiro login: guarda o que veio antes
-      const email = conta.email || (vinc?.sub === conta.sub ? vinc.email : '') || '';
-      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES (?, ?)`).bind(P, JSON.stringify({ sub: conta.sub, email, em: new Date().toISOString() })).run();
-      await audit(env, `${P}_vinculado`, { email });
-      return json({ ok: true, vinculado: true, email: email || '(e-mail oculto pela Apple)' });
+      if (vinc && vinc.sub !== conta.sub && !b.trocar) return json({ erro: `Já existe outra conta Google vinculada (${vinc.email}).`, trocar: true }, 409);
+      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('google', ?)`).bind(JSON.stringify({ sub: conta.sub, email: conta.email, em: new Date().toISOString() })).run();
+      await audit(env, 'google_vinculado', { email: conta.email });
+      return json({ ok: true, vinculado: true, email: conta.email });
     }
-    if (!vinc || vinc.sub !== conta.sub) { await audit(env, `${P}_recusado`, { email: conta.email }); return json({ erro: `Esta conta ${nomeP} não é a do Comandante desta nuvem.` }, 403); }
+    if (!vinc || vinc.sub !== conta.sub) { await audit(env, 'google_recusado', { email: conta.email }); return json({ erro: 'Esta conta Google não é a do Comandante desta nuvem.' }, 403); }
     const s = await criarSessao(req, env, DEVICE_DAYS, rotuloDe(b, req));
-    await audit(env, `login_${P}`, { email: conta.email, rotulo: rotuloDe(b, req) });
-    return json({ ok: true, ...(new URL(req.url).searchParams.get('token') === '1' ? { token: s.tok } : {}) }, 200, { 'Set-Cookie': s.cookie });
-  }
-
-  // E-mail com código de verificação (6 dígitos, 10 minutos, 5 tentativas): com sessão, valida e vincula o e-mail;
-  // sem sessão, entra se for o e-mail vinculado.
-  if (path === '/api/auth/email/codigo' && req.method === 'POST') {
-    if (!env.RESEND_API_KEY) return json({ erro: 'Entrar com e-mail não está ativo nesta nuvem.' }, 404);
-    const b: any = await req.json().catch(() => ({}));
-    const email = String(b.email ?? '').trim().toLowerCase();
-    if (!/^[^@\s]{1,64}@[^@\s]{1,190}\.[a-z]{2,}$/i.test(email)) return json({ erro: 'E-mail inválido.' }, 400);
-    if (await tentativasRecentes(env, 'email_codigo_enviado') >= 6) return json({ erro: 'Muitos códigos pedidos. Aguarde 1 hora.' }, 429);
-    const sessao = await currentSession(req, env);
-    const ev = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'email'`).first<{ valor: string }>();
-    const vinc = ev ? JSON.parse(ev.valor) : null;
-    // sem sessão, só o e-mail já vinculado recebe código (resposta igual nos dois casos: não revela quem é o dono)
-    if (!sessao && vinc?.email !== email) { await audit(env, 'email_recusado', { email }); return json({ ok: true, enviado: true }); }
-    const codigo = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
-    await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('email_codigo', ?)`).bind(JSON.stringify({ email, hash: await sha256(`${email}:${codigo}`), ate: Date.now() + 10 * 60_000, tentativas: 0 })).run();
-    const host = new URL(req.url).host;
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env.EMAIL_DE?.trim() || 'INSA Command <onboarding@resend.dev>', to: [email], subject: `Seu código do INSA Command: ${codigo}`,
-        text: `Seu código de acesso ao INSA Command é ${codigo}.\n\nEle vale por 10 minutos e só pode ser usado uma vez, em ${host}.\nSe não foi você, ignore este e-mail.`,
-        html: `<div style="font-family:system-ui,sans-serif;max-width:420px"><p>Seu código de acesso ao <b>INSA Command</b>:</p><p style="font-size:32px;letter-spacing:6px;font-weight:700;margin:16px 0">${codigo}</p><p style="color:#555">Vale por 10 minutos e só pode ser usado uma vez, em ${host}. Se não foi você, ignore este e-mail.</p></div>` }) }).catch(() => null);
-    await audit(env, 'email_codigo_enviado', { email, ok: !!r?.ok });
-    if (!r?.ok) return json({ erro: 'Não consegui enviar o e-mail agora. Tente de novo em instantes.' }, 502);
-    return json({ ok: true, enviado: true });
-  }
-  if (path === '/api/auth/email/verificar' && req.method === 'POST') {
-    const b: any = await req.json().catch(() => ({}));
-    const email = String(b.email ?? '').trim().toLowerCase(), codigo = String(b.codigo ?? '').replace(/\D/g, '');
-    const row = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'email_codigo'`).first<{ valor: string }>();
-    const c = row ? JSON.parse(row.valor) : null;
-    if (!c || c.email !== email || Date.now() > c.ate || c.tentativas >= 5) return json({ erro: 'Código expirado. Peça um novo.' }, 400);
-    if (!timingSafeEqual(await sha256(`${email}:${codigo}`), c.hash)) {
-      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('email_codigo', ?)`).bind(JSON.stringify({ ...c, tentativas: c.tentativas + 1 })).run();
-      await audit(env, 'email_recusado', { email, motivo: 'código errado' });
-      return json({ erro: `Código incorreto. ${4 - c.tentativas > 0 ? `Restam ${4 - c.tentativas} tentativa(s).` : 'Peça um novo.'}` }, 401);
-    }
-    await env.DB.prepare(`DELETE FROM settings WHERE chave = 'email_codigo'`).run();
-    const sessao = await currentSession(req, env);
-    if (sessao) {
-      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('email', ?)`).bind(JSON.stringify({ email, em: new Date().toISOString() })).run();
-      await audit(env, 'email_vinculado', { email });
-      return json({ ok: true, vinculado: true, email });
-    }
-    const ev = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'email'`).first<{ valor: string }>();
-    if (!ev || JSON.parse(ev.valor).email !== email) return json({ erro: 'Este e-mail não é o do Comandante desta nuvem.' }, 403);
-    const s = await criarSessao(req, env, DEVICE_DAYS, rotuloDe(b, req));
-    await audit(env, 'login_email', { email, rotulo: rotuloDe(b, req) });
+    await audit(env, 'login_google', { email: conta.email, rotulo: rotuloDe(b, req) });
     return json({ ok: true, ...(new URL(req.url).searchParams.get('token') === '1' ? { token: s.tok } : {}) }, 200, { 'Set-Cookie': s.cookie });
   }
 

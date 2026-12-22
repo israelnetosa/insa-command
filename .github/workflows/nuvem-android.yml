@@ -100,11 +100,8 @@ jobs:
           PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
           PLUGGY_ITEM_ID: ${{ secrets.PLUGGY_ITEM_ID }}
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
-          APPLE_CLIENT_ID: ${{ secrets.APPLE_CLIENT_ID }}
-          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          EMAIL_DE: ${{ secrets.EMAIL_DE }}
         run: |
-          node -e 'const o={};for(const k of ["SETUP_TOKEN","GEMINI_API_KEY","ANTHROPIC_API_KEY","BRAPI_TOKEN","PLUGGY_CLIENT_ID","PLUGGY_CLIENT_SECRET","PLUGGY_ITEM_ID","GOOGLE_CLIENT_ID","APPLE_CLIENT_ID","RESEND_API_KEY","EMAIL_DE"]) if(process.env[k]) o[k]=process.env[k].trim(); require("fs").writeFileSync("segredos.json",JSON.stringify(o))'
+          node -e 'const o={};for(const k of ["SETUP_TOKEN","GEMINI_API_KEY","ANTHROPIC_API_KEY","BRAPI_TOKEN","PLUGGY_CLIENT_ID","PLUGGY_CLIENT_SECRET","PLUGGY_ITEM_ID","GOOGLE_CLIENT_ID"]) if(process.env[k]) o[k]=process.env[k].trim(); require("fs").writeFileSync("segredos.json",JSON.stringify(o))'
           npx wrangler secret bulk segredos.json
           rm -f segredos.json
       - name: Conferir a nuvem no ar
