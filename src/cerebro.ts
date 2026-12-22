@@ -85,7 +85,7 @@ export function entradaConversa(hora: string, pergunta: string, resposta: string
 export function entradaLancamento(hora: string, m: any, origem: string) {
   const v = (x: any) => (x == null ? '' : String(x));
   const desc = [m.tipo, m.ticker, m.qtd != null ? `${v(m.qtd)} un.` : '', m.preco != null ? `a R$ ${v(m.preco)}` : '', m.valor != null ? `valor R$ ${v(m.valor)}` : ''].filter(Boolean).join(' · ');
-  return `\n## ${hora} · Lançamento no razão\n- ${desc} (data ${v(m.data)}; ${origem === 'ia_confirmada' ? 'proposta do Manuel confirmada pelo Comandante' : 'lançado pelo Comandante'})${m.nota ? `\n- Nota: ${curto(m.nota, 300)}` : ''}\n`;
+  return `\n## ${hora} · Lançamento no razão\n- ${desc} (data ${v(m.data)}; ${origem === 'ia_confirmada' ? 'proposta do Manuel confirmada pelo Comandante' : origem === 'automatico' ? 'lançado sozinho pelo Escrivão, a partir do Nubank' : 'lançado pelo Comandante'})${m.nota ? `\n- Nota: ${curto(m.nota, 300)}` : ''}\n`;
 }
 
 /** Enfileira uma entrada no diário de hoje (o app do PC grava no cofre). */

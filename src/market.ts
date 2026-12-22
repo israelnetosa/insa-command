@@ -140,6 +140,7 @@ export interface DadosAtivo {
   ticker: string; fonte: string; preco: number; hi52: number | null; lo52: number | null;
   proventos: { data: string; valor: number; pagamento?: string }[];   // data-com (ex-date), R$ por cota, data de pagamento (brapi)
   div_12m: number; pagamentos_12m: number; meses_pagos: number[]; mensal: boolean;
+  eventos?: string[];   // desdobramentos/bonificações nos últimos 60 dias (AAAA-MM-DD), pelo Yahoo
   ultima_data_com: string | null; ultimo_provento: number | null;
 }
 
@@ -190,16 +191,19 @@ export async function proventosBrapi(ticker: string, token?: string): Promise<{ 
 
 /** Range de 52 semanas e preço pelo Yahoo; proventos pela brapi (B3, inclui JCP) e, na falta dela, pelo Yahoo. */
 export async function fetchHistorico(ticker: string, token?: string): Promise<DadosAtivo | null> {
-  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=2y&interval=1d&events=div`, { headers: UA });
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(simbolo(ticker))}?range=2y&interval=1d&events=div%7Csplit`, { headers: UA });
   if (!r.ok) return null;
   const res: any = ((await r.json()) as any)?.chart?.result?.[0];
   const preco = res?.meta?.regularMarketPrice;
   if (!preco) return null;
   const closes: number[] = res?.indicators?.quote?.[0]?.close ?? [];
+  // desdobramento, grupamento e bonificação (o Yahoo trata bonificação como split): mais cotas sem compra
+  const eventos = (Object.values(res?.events?.splits ?? {}) as any[]).map(x => Number(x.date) * 1000)
+    .filter(t => Date.now() - t <= 60 * 864e5).map(t => new Date(t).toISOString().slice(0, 10)).sort().reverse();
   const b3 = await proventosBrapi(ticker, token).catch(() => null);
-  if (b3 && b3.length) return resumirHistorico(ticker, preco, closes, b3, 'brapi.dev (B3, 12 meses) + Yahoo (52 semanas)');
+  if (b3 && b3.length) return { ...resumirHistorico(ticker, preco, closes, b3, 'brapi.dev (B3, 12 meses) + Yahoo (52 semanas)'), eventos };
   const divs = Object.values(res?.events?.dividends ?? {}) as any[];
-  return resumirHistorico(ticker, preco, closes, divs.map(d => ({ t: Number(d.date) * 1000, valor: Number(d.amount) })), 'Yahoo Finance (12 meses)');
+  return { ...resumirHistorico(ticker, preco, closes, divs.map(d => ({ t: Number(d.date) * 1000, valor: Number(d.amount) })), 'Yahoo Finance (12 meses)'), eventos };
 }
 
 /** Guarda contra fonte incompleta: queda de mais de 40% contra o dado anterior, vinda do Yahoo, não é aceita. */
@@ -246,5 +250,8 @@ export async function atualizarDadosMercado(db: D1Database, tickers: string[], t
     ok.push(t);
   });
   for (let i = 0; i < ops.length; i += 40) await db.batch(ops.slice(i, i + 40));
-  return { atualizados: ok, sem_provento: semProvento, suspeitos, falharam, em: agora };
+  const eventos: Record<string, string[]> = {};
+  res.forEach((d, i) => { if (d?.eventos?.length) eventos[tickers[i]] = d.eventos; });
+  await db.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('eventos_corporativos', ?)`).bind(JSON.stringify({ em: agora, eventos })).run();
+  return { atualizados: ok, sem_provento: semProvento, suspeitos, falharam, eventos, em: agora };
 }

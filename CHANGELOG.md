@@ -2,6 +2,12 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.43.0 · 22/12/2026
+- **Escrivão automático**: duas leituras do Nubank por dia; o inequívoco entra no razão sozinho (aporte, compra que fecha com o caixa, venda com a negociação informada pelo banco, provento da B3, rendimento, aplicação e resgate de renda fixa). Preço real quando o banco informa a negociação; senão, cotação do dia ajustada pelo caixa (marcado como estimado).
+- Ficam esperando o Comandante: ativo fora da carteira e da matriz, desdobramento/bonificação recente (eventos lidos do Yahoo), venda sem dados do banco, saída de caixa sem explicação e o freio de segurança (lançamento acima de R$ 5 mil ou mais de 5 no dia).
+- Cockpit mostra "Lançado sozinho" com **Desfazer** por 30 dias (o que foi desfeito não volta a entrar sozinho) e "Espera você" com o motivo e a correção pronta. Livro-razão identifica a origem de cada lançamento.
+- "Registrar" sai do menu: o lançamento manual fica no Livro-razão, só para o que o banco não vê. Removido o código antigo da auditoria.
+
 ## 2.42.0 · 22/12/2026
 - Estratégia de **aporte crescente**: o aporte-alvo sobe todo janeiro em 10% acima da inflação (IPCA 12 meses do Banco Central, com reserva na brapi). Âncora gravada na estratégia; sem âncora, parte do ritmo real.
 - Bola de neve, metas de renda e roteiro dos 12 meses passam a seguir o aporte-alvo. A Bola de neve destaca o prazo até a meta, quanto a estratégia adianta e o valor da meta em dinheiro de hoje.

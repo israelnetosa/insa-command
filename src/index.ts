@@ -1,13 +1,13 @@
+import { decidir } from './automatico.ts';
 import { MESTRES } from './mestres.ts';
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
 
-import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste, lerCreditos } from './banco';
+import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
 import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
 import { codigoConvite, slugValido, urlCliente } from './convite.ts';
-import { auditar } from './auditoria.ts';
 import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
@@ -168,20 +168,79 @@ async function auditoriaBanco(env: Env, forcar = false) {
   if (!bancoConfigurado(eb)) return null;
   const atual = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auditoria'`).first<{ valor: string }>().catch(() => null);
   const ant = atual ? JSON.parse(atual.valor) : null;
-  if (!forcar && ant?.em && Date.now() - ant.em < 20 * 3600_000) return ant;
+  // duas leituras por dia (o banco leva 1–2 dias para refletir uma operação)
+  if (!forcar && ant?.em && Date.now() - ant.em < 10 * 3600_000) return ant;
   const banco = await lerBanco(eb);
-  const st: any = await state(env);
-  const conf = conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0);
-  const desde = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
-  const creditos = await lerCreditos(eb, banco.contas, desde).catch(() => []);
-  const cc = banco.contas.filter((c: any) => c.subtipo === 'CHECKING_ACCOUNT');
-  const r = auditar({ hoje: new Date().toISOString().slice(0, 10), conferencia: conf, caixa_app: st.totais.caixa,
-    caixa_banco: cc.length ? cc.reduce((s0: number, c: any) => s0 + (c.saldo ?? 0), 0) : null,
-    esperados: st.proventos_pendentes ?? [], creditos, proventos_lancados: [] });
-  const res = { ...r, conexao: banco.conexao, creditos_lidos: creditos.length };
+  const hoje = agoraLisboa().dia;
+  const contexto = async () => {
+    const st: any = await state(env);
+    const conf = conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0);
+    const cc = banco.contas.filter((c: any) => c.subtipo === 'CHECKING_ACCOUNT');
+    return { st, conf, caixaBanco: cc.length ? cc.reduce((s0: number, c: any) => s0 + (c.saldo ?? 0), 0) : null };
+  };
+  const { st, conf, caixaBanco } = await contexto();
+  const ult = (await env.DB.prepare(`SELECT ticker, MAX(data) AS d FROM movements WHERE anulado = 0 AND ticker IS NOT NULL GROUP BY ticker`).all<any>()).results;
+  const eventos = (await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'eventos_corporativos'`).first<{ valor: string }>().catch(() => null))?.valor;
+  const desfeitos: string[] = ant?.desfeitos ?? [];
+  const jaHoje = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM movements WHERE origem = 'automatico' AND anulado = 0 AND substr(criado_em, 1, 10) = ?`).bind(hoje).first<{ n: number }>().catch(() => null))?.n ?? 0;
+  const movBanco: Record<string, any[]> = {};
+  for (const i of banco.investimentos) if (i.ticker) (movBanco[i.ticker] ??= []).push(...(i.movimentos ?? []));
+  const MZ = matrizDe(st.matriz?.regras);
+  const dec = decidir({ hoje, linhas: conf.linhas, precos: Object.fromEntries(st.posicoes.map((p: any) => [p.ticker, p.preco])),
+    movimentos_banco: movBanco, ultima_data_app: Object.fromEntries(ult.map((r: any) => [r.ticker, r.d])),
+    conhecidos: [...new Set([...st.posicoes.map((p: any) => p.ticker), ...MZ.blocos.flatMap(b => b.tickers)])],
+    eventos: eventos ? JSON.parse(eventos).eventos ?? {} : {}, caixa_app: st.totais.caixa, caixa_banco: caixaBanco,
+    rf: conf.renda_fixa ? { app: conf.renda_fixa.app, banco: conf.renda_fixa.banco } : null,
+    proventos: st.proventos_pendentes ?? [], ja_hoje: jaHoje });
+  const assinatura = (l: any) => l.lancamentos.map((x: any) => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? ''}`).join('|');
+  const log: any[] = ((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>().catch(() => null))?.valor ? JSON.parse((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>())!.valor) : []);
+  const pendencias: any[] = [];
+  for (const lote of dec.lotes) {
+    const recusado = lote.lancamentos.length && desfeitos.includes(assinatura(lote));
+    if (lote.auto && !recusado) {
+      // o razão inteiro é revalidado antes de gravar: um lote que quebraria a conta não entra
+      const d = await loadAll(env);
+      const novos = lote.lancamentos.map(x => normalizeMov(x));
+      try { replay([...d.movements, ...novos]); } catch (e: any) { pendencias.push({ tipo: 'caixa', texto: lote.texto, motivo: `não fecha no razão: ${e.message}`, lancamentos: lote.lancamentos }); continue; }
+      const ids: number[] = [];
+      for (const [k, m] of novos.entries()) {
+        const ins = await env.DB.prepare(`INSERT INTO movements (data, tipo, ticker, qtd, preco, valor, custos, subtipo, estimado, nota, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'automatico') RETURNING id`)
+          .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, lote.lancamentos[k].estimado ? 1 : 0, m.nota ?? null).first<{ id: number }>();
+        if (ins?.id) ids.push(ins.id);
+        if (m.ticker) await env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(m.ticker, m.ticker).run();
+        if (await cerebroAtivo(env)) await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'automatico')).catch(() => null);
+      }
+      log.unshift({ em: Date.now(), dia: hoje, texto: lote.texto, ids, assinatura: assinatura(lote), estimado: lote.lancamentos.some(x => x.estimado) });
+      await audit(env, 'lancamento_automatico', { ids, texto: lote.texto });
+    } else pendencias.push({ tipo: 'caixa', texto: lote.texto, motivo: recusado ? 'você desfez este lançamento: confirme se quiser lançar' : lote.motivo, lancamentos: lote.lancamentos });
+  }
+  const recentes = log.filter(x => Date.now() - x.em <= 30 * 864e5).slice(0, 60);
+  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(recentes)).run();
+  const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, automaticos: recentes.filter(x => !x.desfeito), conexao: banco.conexao,
+    desfeitos, movimentos_do_banco: Object.values(movBanco).reduce((s0, a) => s0 + a.length, 0) };
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(res)).run();
-  await audit(env, 'auditoria_banco', { em_dia: r.em_dia, pendencias: r.pendencias.length });
+  await audit(env, 'auditoria_banco', { em_dia: res.em_dia, pendencias: pendencias.length, automaticos_hoje: recentes.filter(x => x.dia === hoje).length });
   return res;
+}
+
+/** Desfaz um lote automático (anula os lançamentos, do último para o primeiro) e lembra para não lançar de novo sozinho. */
+async function desfazerAuto(env: Env, em: number) {
+  const log: any[] = JSON.parse((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>())?.valor ?? '[]');
+  const lote = log.find(x => x.em === em && !x.desfeito);
+  if (!lote) throw new LedgerError('Lançamento automático não encontrado.');
+  if (Date.now() - lote.em > 30 * 864e5) throw new LedgerError('Passaram mais de 30 dias: anule pelo Livro-razão.');
+  const d = await loadAll(env);
+  replay(d.movements.map((x: any) => (lote.ids.includes(x.id) ? { ...x, anulado: 1 } : x)));
+  for (const id of [...lote.ids].reverse()) await env.DB.prepare('UPDATE movements SET anulado = 1 WHERE id = ?').bind(id).run();
+  lote.desfeito = Date.now();
+  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(log)).run();
+  const a = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auditoria'`).first<{ valor: string }>();
+  const aud = a ? JSON.parse(a.valor) : {};
+  aud.desfeitos = [...new Set([...(aud.desfeitos ?? []), lote.assinatura])].slice(-50);
+  aud.automaticos = (aud.automaticos ?? []).filter((x: any) => x.em !== em);
+  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(aud)).run();
+  await audit(env, 'automatico_desfeito', { ids: lote.ids, texto: lote.texto });
+  return { ok: true, anulados: lote.ids.length };
 }
 
 /** O cérebro (Obsidian) só recebe escrita depois que o app do PC sincronizou pela primeira vez. */
@@ -454,6 +513,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   if (path === '/api/auditoria' && req.method === 'POST') {
     try { return json(await auditoriaBanco(env, true) ?? { erro: 'Open Finance não configurado.' }); }
     catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
+  }
+  if (path === '/api/auto/desfazer' && req.method === 'POST') {
+    const b: any = await req.json().catch(() => ({}));
+    try { return json(await desfazerAuto(env, Number(b.em))); } catch (e: any) { return json({ erro: String(e?.message ?? e) }, 400); }
   }
   if (path === '/api/mercado/atualizar' && req.method === 'POST') {
     return json(await mercadoDiario(env, true));

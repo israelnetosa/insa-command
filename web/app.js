@@ -195,7 +195,7 @@ function updBanner() {
 const PRINCIPAIS = ['cockpit', 'qg', 'posicoes', 'radar'];
 const NAV = [
   ['cockpit', '01', 'Cockpit', '◎'], ['qg', '02', 'QG', '⬢'], ['posicoes', '03', 'Pelotões', '▤'], ['radar', '04', 'Radar', '◉'],
-  ['registrar', '05', 'Registrar', '＋'], ['estrategia', '06', 'Estratégia', '◆'], ['plano', '07', 'Fases e regras', '◇'], ['razao', '08', 'Livro-razão', '≣'], ['ajustes', '09', 'Ajustes', '⚙'],
+  ['estrategia', '05', 'Estratégia', '◆'], ['plano', '06', 'Fases e regras', '◇'], ['razao', '07', 'Livro-razão', '≣'], ['ajustes', '08', 'Ajustes', '⚙'],
 ];
 function frame(view, inner) {
   const feed = feedStatus();
@@ -294,7 +294,8 @@ function cardOrdem(s) {
   // justificativa: o motivo do ativo escolhido + quem do mesmo bloco ficou de fora pelo anti-FOMO
   const fora = o.compra ? ((o.fila || []).find(f => f.bloco === o.compra.bloco)?.candidatos || []).filter(c => c.fomo && c.ticker !== o.compra.ticker).map(c => c.ticker) : [];
   const just = o.compra ? `${o.compra.motivo}${fora.length ? ` · ${fora.join(', ')} fora por anti-FOMO` : ''}` : '';
-  const botoes = [
+  // com o Nubank conectado, o Escrivão registra sozinho o que for executado: nada para digitar
+  const botoes = s.auditoria ? `<p class="faint" style="margin:6px 0 0">Executou na corretora? O Escrivão registra sozinho na próxima leitura do Nubank.</p>` : [
     o.compra ? `<a class="btn ghost" href="#/registrar?tipo=compra&ticker=${encodeURIComponent(o.compra.ticker)}&qtd=${o.compra.qtd}&preco=${o.compra.preco}">Registrar compra executada</a>` : '',
     o.renda_fixa > 0 ? `<a class="btn ghost" href="#/registrar?tipo=aplicacao_rf&valor=${o.renda_fixa}">Registrar aplicação RF</a>` : '',
   ].join('');
@@ -402,14 +403,22 @@ function cockpit() {
 }
 
 // ───────── Escrivão: conferência diária com o Nubank (o banco prevalece) ─────────
-const ROT_PROP = { aporte: 'aporte', provento: 'provento', rendimento_rf: 'ajuste de renda fixa', ajuste_caixa: 'ajuste de caixa', compra: 'compra', venda: 'venda' };
 function cardAuditoria(s) {
   const a = s.auditoria; if (!a) return '';
   const quando = new Date(a.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
-  if (a.em_dia) return `<section class="card auditoria ok"><div class="aud-topo"><span class="pill pos">Carteira em dia</span><span class="faint">Escrivão conferiu com o Nubank em ${esc(quando)}: posições, renda fixa, caixa e proventos batem.</span><button class="linkbtn" id="aud-agora">conferir agora</button></div></section>`;
-  return `<section class="card auditoria"><div class="aud-topo"><span class="pill ambar">${a.pendencias.length} pendência${a.pendencias.length > 1 ? 's' : ''} com o banco</span><span class="faint">Escrivão · ${esc(quando)} · o banco prevalece</span><button class="linkbtn" id="aud-agora">conferir agora</button></div>
-    <ul class="aud-lista">${a.pendencias.map((p, i) => `<li><span>${esc(p.texto)}</span>${p.proposta ? `<button class="btn sm" data-aud="${i}">Lançar ${esc(ROT_PROP[p.proposta.tipo] || p.proposta.tipo)}${p.proposta.valor != null ? ' ' + brl(p.proposta.valor) : ''}</button>` : '<a class="btn ghost sm" href="#/registrar">Registrar</a>'}</li>`).join('')}</ul>
-    <p class="faint">Tocar em Lançar é a sua confirmação: o lançamento entra no razão com a nota da conciliação.</p></section>`;
+  const pend = a.pendencias || [];
+  const autos = (a.automaticos || []).filter(x => Date.now() - x.em <= 7 * 864e5);
+  const dia = (d) => d.split('-').reverse().slice(0, 2).join('/');
+  const listaAuto = autos.length ? `<div class="aud-bloco auto"><div class="aud-tit">Lançado sozinho <span class="faint">· pode desfazer por 30 dias</span></div><ul class="aud-lista">${autos.map(x => `<li><span><b class="aud-dia">${esc(dia(x.dia))}</b>${esc(x.texto)}${x.estimado ? ' <span class="tag">estimado</span>' : ''}</span><button class="btn ghost sm" data-desfazer="${x.em}">Desfazer</button></li>`).join('')}</ul></div>` : '';
+  const listaPend = pend.length ? `<div class="aud-bloco"><div class="aud-tit">Espera você</div><ul class="aud-lista">${pend.map((p, i) => {
+    const ls = p.lancamentos?.length ? p.lancamentos : p.proposta ? [p.proposta] : [];
+    return `<li><span>${esc(p.texto)}${p.motivo ? `<span class="aud-motivo">${esc(p.motivo)}</span>` : ''}</span>${ls.length ? `<button class="btn sm" data-aud="${i}">Confirmar</button>` : '<a class="btn ghost sm" href="#/registrar">Registrar</a>'}</li>`;
+  }).join('')}</ul></div>` : '';
+  const topo = pend.length
+    ? `<span class="pill ambar">${pend.length} para você confirmar</span>`
+    : `<span class="pill pos">Carteira em dia</span>`;
+  return `<section class="card auditoria${pend.length ? '' : ' ok'}"><div class="aud-topo">${topo}<span class="faint">Escrivão leu o Nubank em ${esc(quando)}${pend.length ? '' : ': tudo bate'}.</span><button class="linkbtn" id="aud-agora">conferir agora</button></div>
+    ${listaPend}${listaAuto}</section>`;
 }
 function ligarAuditoria() {
   document.getElementById('aud-agora')?.addEventListener('click', async (e) => {
@@ -418,12 +427,22 @@ function ligarAuditoria() {
     catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = 'conferir agora'; }
   });
   document.querySelectorAll('[data-aud]').forEach(b => b.addEventListener('click', async () => {
-    const pend = S.auditoria?.pendencias?.[Number(b.dataset.aud)]; const p = pend?.proposta; if (!p) return;
+    const pend = S.auditoria?.pendencias?.[Number(b.dataset.aud)]; if (!pend) return;
+    const ls = pend.lancamentos?.length ? pend.lancamentos : pend.proposta ? [pend.proposta] : [];
     b.disabled = true;
     try {
-      for (const l of (pend.lancamentos?.length ? pend.lancamentos : [p])) await api('/api/movements', { method: 'POST', body: { ...l, confirmado: true } });
+      for (const l of ls) await api('/api/movements', { method: 'POST', body: { ...l, confirmado: true } });
       toast('Lançado. Reconferindo com o banco…');
       await api('/api/auditoria', { method: 'POST' }).catch(() => null);
+      S = null; await load(); route('cockpit');
+    } catch (err) { toast(err.message); b.disabled = false; }
+  }));
+  document.querySelectorAll('[data-desfazer]').forEach(b => b.addEventListener('click', async () => {
+    b.disabled = true;
+    try {
+      const r = await api('/api/auto/desfazer', { method: 'POST', body: { em: Number(b.dataset.desfazer) } });
+      if (r?.erro) throw new Error(r.erro);
+      toast('Desfeito. Não volto a lançar isso sozinho.');
       S = null; await load(); route('cockpit');
     } catch (err) { toast(err.message); b.disabled = false; }
   }));
@@ -652,7 +671,7 @@ function registrar(params) {
 
 // ───────── razão ─────────
 async function razao() {
-  frame('razao', `<div class="eyebrow">Livro-razão</div><h1>Toda movimentação, auditável</h1><div id="lst" class="muted">Carregando…</div>`);
+  frame('razao', `<div class="eyebrow">Livro-razão</div><h1>Toda movimentação, auditável</h1><p class="faint" style="margin-top:-6px">${S?.auditoria ? 'O Escrivão lança sozinho o que o Nubank mostra. ' : ''}<a href="#/registrar">Lançar manualmente</a> só para o que o banco não vê.</p><div id="lst" class="muted">Carregando…</div>`);
   const movs = await api('/api/movements?limit=500');
   const desc = (m) => {
     if (m.tipo === 'compra' || m.tipo === 'venda' || m.tipo === 'saldo_inicial') return `${nf(m.qtd, 0)} × ${brl(m.preco)}${m.custos ? ` + ${brl(m.custos)}` : ''}`;
@@ -662,7 +681,7 @@ async function razao() {
   document.getElementById('lst').innerHTML = movs.length ? `<div class="table-wrap tabela-razao"><table><thead><tr><th>Data</th><th>Tipo</th><th>Ativo</th><th>Detalhe</th><th>Origem</th><th></th></tr></thead><tbody>
     ${movs.map(m => `<tr style="${m.anulado ? 'opacity:.45;text-decoration:line-through' : ''}"><td>${esc(m.data.split('-').reverse().join('/'))}</td><td>${esc(m.tipo.replace('_', ' '))}${m.subtipo ? ` · ${esc(m.subtipo)}` : ''}</td>
       <td>${esc(m.ticker || '—')}</td><td class="num">${desc(m)}${m.estimado ? ' <span class="tag est">est.</span>' : ''}${m.nota ? `<span class="nm" title="${esc(m.nota)}">${esc(m.nota.slice(0, 40))}</span>` : ''}</td>
-      <td class="faint">${esc(m.origem)}</td><td>${m.anulado ? 'anulado' : `<button class="btn danger" style="min-height:32px;padding:4px 10px" data-anular="${m.id}">Anular</button>`}</td></tr>`).join('')}
+      <td class="faint">${esc(({ manual: 'você', ia_confirmada: 'Manuel + você', automatico: 'Escrivão · Nubank', importacao: 'importação' })[m.origem] || m.origem || '')}</td><td>${m.anulado ? 'anulado' : `<button class="btn danger" style="min-height:32px;padding:4px 10px" data-anular="${m.id}">Anular</button>`}</td></tr>`).join('')}
     </tbody></table></div>
     <div class="cartoes-razao">${(() => {
       const ICO = { compra: ['↓', 'pos'], venda: ['↑', 'neg'], saldo_inicial: ['◆', ''], provento: ['＄', 'pos'], aporte: ['＋', 'pos'], retirada: ['−', 'neg'], taxa: ['−', 'neg'],
