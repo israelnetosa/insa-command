@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.37.3
+- Estratégia: o card de candidatos só aparece se houver pesquisa em vigor (a de 16/10/2026 foi descartada pelo dono).
+- Lente Salomão alinhada à matriz (8 pilares de renda: 2 por bloco × 4 blocos, mais o caixa).
+
 ## 2.37.2 — Uma fonte de verdade: a matriz
 - Plano: a tabela "alvo vs. campo" mostra os 5 blocos da matriz (alvo, teto, atual, situação), não mais os pesos por ativo da Fase 1 de outubro.
 - Fases derivadas da matriz: Núcleo (até o limite de pulverização) e Expansão.
