@@ -1039,10 +1039,10 @@ async function estrategia() {
       <div class="card"><h2>Calendário de proventos</h2><p class="muted">${esc(e.calendario?.leitura || '')}</p>
         ${tbl(['Ativo', 'Frequência', 'Meses'], (e.calendario?.pagadores || []).map(p => `<tr><td><span class="tk">${esc(p.ticker)}</span></td><td>${esc(p.frequencia)}</td><td style="white-space:normal;text-align:left">${esc(p.meses)}</td></tr>`))}
         <p class="faint">Meses fracos: ${esc((e.calendario?.meses_fracos || []).join(', '))}.</p></div>
-      <div class="card"><h2>Candidatos em estudo</h2><p class="faint">Pesquisa de ${esc((e.candidatos_fase2?.dados_de || '').split('-').reverse().join('/'))}, só para estudo. Quem recebe aporte é a matriz (veja Plano e a fila do Cockpit).</p>
+      ${e.candidatos_fase2 ? `<div class="card"><h2>Candidatos em estudo</h2><p class="faint">Pesquisa de ${esc((e.candidatos_fase2?.dados_de || '').split('-').reverse().join('/'))}, só para estudo. Quem recebe aporte é a matriz (veja Plano e a fila do Cockpit).</p>
         ${tbl(['FII', 'Segmento', 'DY 12m'], (e.candidatos_fase2?.fii_tijolo_mensal || []).map(c => `<tr><td><span class="tk">${esc(c.ticker)}</span></td><td>${esc(c.segmento)}</td><td class="num">${pct(c.dy, 2)}</td></tr>`))}
         <p class="faint" style="margin-top:10px">Ações mensais: ${(e.candidatos_fase2?.acoes_mensais || []).map(a => `${esc(a.ticker)} (${pct(a.dy, 2)}, ${esc(a.nota)})`).join(' · ')}</p>
-        <div class="alert atencao" style="margin-top:8px">${esc(e.candidatos_fase2?.aviso_papel || '')}</div></div>
+        <div class="alert atencao" style="margin-top:8px">${esc(e.candidatos_fase2?.aviso_papel || '')}</div></div>` : ''}
     </section>
     <section class="grid g2">
       <div class="card"><h2>Tributação (2026)</h2>${tbl(['Tipo', 'Regra'], (e.tributacao_2026 || []).map(r => `<tr><td>${esc(r.tipo)}</td><td style="white-space:normal;text-align:left">${esc(r.regra)}</td></tr>`))}</div>
