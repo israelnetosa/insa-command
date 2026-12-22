@@ -78,10 +78,13 @@ export function agentesQG(S, extra = {}) {
   const movs = extra.movs, banco = extra.banco;
   const ult = movs?.find(m => !m.anulado);
   const dias = ult ? Math.floor((Date.now() - new Date(ult.data + 'T12:00:00Z')) / 864e5) : null;
-  ag.push({ id: 'escrivao', nome: 'Escrivão', posto: 'FILLS', papel: 'Livro-razão e conferência com o banco',
-    status: movs == null ? 'off' : banco?.conexao?.ok === false ? 'atencao' : dias != null && dias > 35 ? 'atencao' : 'ok',
-    linha: movs == null ? 'lendo o razão…' : ult ? `último lançamento há ${dias} dia${dias === 1 ? '' : 's'} (${ult.tipo.replace('_', ' ')}${ult.ticker ? ' ' + ult.ticker : ''})` : 'razão vazio',
+  const aud = S.auditoria;
+  ag.push({ id: 'escrivao', nome: 'Escrivão', posto: 'FILLS', papel: 'Livro-razão e conferência diária com o banco (o banco prevalece)',
+    status: aud ? (aud.em_dia ? 'ok' : 'atencao') : movs == null ? 'off' : banco?.conexao?.ok === false ? 'atencao' : dias != null && dias > 35 ? 'atencao' : 'ok',
+    linha: aud ? (aud.em_dia ? 'carteira em dia com o Nubank' : `${aud.pendencias.length} pendência${aud.pendencias.length > 1 ? 's' : ''} com o Nubank`) : movs == null ? 'lendo o razão…' : ult ? `último lançamento há ${dias} dia${dias === 1 ? '' : 's'} (${ult.tipo.replace('_', ' ')}${ult.ticker ? ' ' + ult.ticker : ''})` : 'razão vazio',
     detalhes: [
+      aud ? `Conferência de ${new Date(aud.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })}: ${aud.em_dia ? 'posições, renda fixa, caixa e proventos batem.' : aud.pendencias.map(p => p.texto).join(' ')}` : '',
+      aud && !aud.em_dia ? 'As correções estão no Cockpit, uma por pendência: tocar em Lançar é a sua confirmação.' : '',
       ult ? `Último: ${ult.data.split('-').reverse().join('/')} · ${ult.tipo.replace('_', ' ')}${ult.ticker ? ' ' + ult.ticker : ''}.` : '',
       banco ? (banco.conexao?.ok ? `Open Finance: ${banco.conexao.banco || 'banco'} conectado (só leitura). Confira em Ajustes → Conferir agora.` : 'Open Finance sem conexão ativa: reconecte o Nubank em Ajustes.') : '',
       dias != null && dias > 35 ? 'Mais de um mês sem lançamento: proventos ou aportes podem estar faltando.' : '',

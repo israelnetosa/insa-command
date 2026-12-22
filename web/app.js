@@ -390,13 +390,43 @@ function cockpit() {
     <div class="eyebrow">INSA · Centro de comando</div>
     <h1>A missão em perspectiva.</h1>
     ${heroCockpit(s)}
+    ${cardAuditoria(s)}
     ${leitura ? `${ponte}
     <details class="painel-completo" id="painel-completo"${completo ? ' open' : ''}><summary>Painel completo <span class="faint">anéis · ordem do mês · matriz · condições · proventos</span></summary>${reator}
       ${cardOrdem(s)}${cardMatriz(s)}${alertas}${proventos}</details>`
     : `<div class="nucleo">${reator}<div class="coluna">${ponte}${cardOrdem(s)}</div></div>
     ${cardMatriz(s)}${alertas}${proventos}`}`);
   document.getElementById('painel-completo')?.addEventListener('toggle', (e) => { try { localStorage.setItem('insa.cockpit.completo', e.target.open ? '1' : '0'); } catch {} });
+  ligarAuditoria();
   ligarOphanim(s);
+}
+
+// ───────── Escrivão: conferência diária com o Nubank (o banco prevalece) ─────────
+const ROT_PROP = { aporte: 'aporte', provento: 'provento', rendimento_rf: 'ajuste de renda fixa', ajuste_caixa: 'ajuste de caixa', compra: 'compra', venda: 'venda' };
+function cardAuditoria(s) {
+  const a = s.auditoria; if (!a) return '';
+  const quando = new Date(a.em).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' });
+  if (a.em_dia) return `<section class="card auditoria ok"><div class="aud-topo"><span class="pill pos">Carteira em dia</span><span class="faint">Escrivão conferiu com o Nubank em ${esc(quando)}: posições, renda fixa, caixa e proventos batem.</span><button class="linkbtn" id="aud-agora">conferir agora</button></div></section>`;
+  return `<section class="card auditoria"><div class="aud-topo"><span class="pill ambar">${a.pendencias.length} pendência${a.pendencias.length > 1 ? 's' : ''} com o banco</span><span class="faint">Escrivão · ${esc(quando)} · o banco prevalece</span><button class="linkbtn" id="aud-agora">conferir agora</button></div>
+    <ul class="aud-lista">${a.pendencias.map((p, i) => `<li><span>${esc(p.texto)}</span>${p.proposta ? `<button class="btn sm" data-aud="${i}">Lançar ${esc(ROT_PROP[p.proposta.tipo] || p.proposta.tipo)}${p.proposta.valor != null ? ' ' + brl(p.proposta.valor) : ''}</button>` : '<a class="btn ghost sm" href="#/registrar">Registrar</a>'}</li>`).join('')}</ul>
+    <p class="faint">Tocar em Lançar é a sua confirmação: o lançamento entra no razão com a nota da conciliação.</p></section>`;
+}
+function ligarAuditoria() {
+  document.getElementById('aud-agora')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'conferindo…';
+    try { const r = await api('/api/auditoria', { method: 'POST' }); if (r?.erro) toast(r.erro); S = null; await load(); route('cockpit'); }
+    catch (err) { toast(err.message); e.target.disabled = false; e.target.textContent = 'conferir agora'; }
+  });
+  document.querySelectorAll('[data-aud]').forEach(b => b.addEventListener('click', async () => {
+    const p = S.auditoria?.pendencias?.[Number(b.dataset.aud)]?.proposta; if (!p) return;
+    b.disabled = true;
+    try {
+      await api('/api/movements', { method: 'POST', body: { ...p, confirmado: true } });
+      toast('Lançado. Reconferindo com o banco…');
+      await api('/api/auditoria', { method: 'POST' }).catch(() => null);
+      S = null; await load(); route('cockpit');
+    } catch (err) { toast(err.message); b.disabled = false; }
+  }));
 }
 
 // ───────── QG do Exército: escritório vivo, agentes trabalhando em turnos ─────────

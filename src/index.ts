@@ -2,11 +2,12 @@ import { MESTRES } from './mestres.ts';
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
 
-import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
+import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste, lerCreditos } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
 import { ordemAporte, matrizDe, MATRIZ_LIMPA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
 import { codigoConvite, slugValido, urlCliente } from './convite.ts';
+import { auditar } from './auditoria.ts';
 import { buscarJuros, jurosVelho, cdiDe, type Juros } from './juros.ts';
 import { conversar, voz, transcrever, explicarErro, CONFIG_PADRAO, type Toolkit, type IAConfig } from './manuel';
 import { responderLocal, normalizar } from './local';
@@ -97,7 +98,7 @@ async function state(env: Env) {
     // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
     matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic) } : matrizSalva,
   });
-  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
+  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, auditoria: d.settings.auditoria ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
 
 async function audit(env: Env, acao: string, dados?: unknown) {
@@ -155,6 +156,29 @@ async function mercadoDiario(env: Env, forcar = false) {
   const r = await atualizarDadosMercado(env.DB, t.results.map(x => x.ticker), env.BRAPI_TOKEN);
   await audit(env, 'dados_mercado_atualizados', { ok: r.atualizados.length, sem_provento: r.sem_provento, falharam: r.falharam });
   return r;
+}
+
+/** Auditoria do Escrivão: razão × Nubank (o banco prevalece). Guarda o resultado para o QG, o cockpit e o Manuel. */
+async function auditoriaBanco(env: Env, forcar = false) {
+  const item = (await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'pluggy_item'`).first<{ valor: string }>().catch(() => null))?.valor;
+  const eb = item ? { ...env, PLUGGY_ITEM_ID: JSON.parse(item) } : env;
+  if (!bancoConfigurado(eb)) return null;
+  const atual = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auditoria'`).first<{ valor: string }>().catch(() => null);
+  const ant = atual ? JSON.parse(atual.valor) : null;
+  if (!forcar && ant?.em && Date.now() - ant.em < 20 * 3600_000) return ant;
+  const banco = await lerBanco(eb);
+  const st: any = await state(env);
+  const conf = conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0);
+  const desde = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+  const creditos = await lerCreditos(eb, banco.contas, desde).catch(() => []);
+  const cc = banco.contas.filter((c: any) => c.subtipo === 'CHECKING_ACCOUNT');
+  const r = auditar({ hoje: new Date().toISOString().slice(0, 10), conferencia: conf, caixa_app: st.totais.caixa,
+    caixa_banco: cc.length ? cc.reduce((s0: number, c: any) => s0 + (c.saldo ?? 0), 0) : null,
+    esperados: st.proventos_pendentes ?? [], creditos, proventos_lancados: [] });
+  const res = { ...r, conexao: banco.conexao, creditos_lidos: creditos.length };
+  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(res)).run();
+  await audit(env, 'auditoria_banco', { em_dia: r.em_dia, pendencias: r.pendencias.length });
+  return res;
 }
 
 /** O cérebro (Obsidian) só recebe escrita depois que o app do PC sincronizou pela primeira vez. */
@@ -422,6 +446,10 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   // ───────── dados de mercado sob demanda (o cron faz uma vez por dia) ─────────
+  if (path === '/api/auditoria' && req.method === 'POST') {
+    try { return json(await auditoriaBanco(env, true) ?? { erro: 'Open Finance não configurado.' }); }
+    catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
+  }
   if (path === '/api/mercado/atualizar' && req.method === 'POST') {
     return json(await mercadoDiario(env, true));
   }
@@ -816,6 +844,7 @@ export default {
     const agora = new Date(event.scheduledTime);
     try { await atualizarJuros(env); } catch { /* BCB fora do ar: fica o último cenário guardado */ }
     try { await mercadoDiario(env); } catch { /* fonte fora do ar: ficam os dados de ontem */ }
+    try { await auditoriaBanco(env); } catch { /* banco fora do ar: fica a última auditoria */ }
     if (!emPregao(agora) && agora.getUTCMinutes() >= 5) return;
     const t = await env.DB.prepare('SELECT ticker FROM assets WHERE ativo = 1').all<{ ticker: string }>();
     await refreshQuotes(env.DB, [...t.results.map(r => r.ticker), ...Object.keys(INDICES)], env.BRAPI_TOKEN);

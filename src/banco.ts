@@ -79,6 +79,21 @@ export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
   };
 }
 
+/** Créditos da conta corrente (onde caem proventos, JCP e rendimentos) desde uma data. Só leitura. */
+export async function lerCreditos(env: PluggyEnv, contas: { id: string; subtipo: string | null }[], desde: string, f: Fetch = fetch) {
+  const cc = contas.filter(c => c.subtipo === 'CHECKING_ACCOUNT');
+  const out: { data: string; valor: number; descricao: string; categoria: string | null }[] = [];
+  for (const c of cc) {
+    const ts = await todas(env, f, `/transactions?accountId=${encodeURIComponent(c.id)}&from=${desde}`).catch(() => []);
+    for (const t of ts) {
+      const v = num(t.amount);
+      if (v == null || v <= 0 || (t.type && t.type !== 'CREDIT')) continue;
+      out.push({ data: dia(t.date) ?? desde, valor: v, descricao: String(t.description ?? ''), categoria: t.category ?? null });
+    }
+  }
+  return out;
+}
+
 /** Compara as posições do app com as do banco, por ticker. Tolerância de 1 centavo no preço médio. */
 export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: number; custo: number }[], banco: Awaited<ReturnType<typeof lerBanco>>, rfApp?: number) {
   const B = new Map<string, any>();
