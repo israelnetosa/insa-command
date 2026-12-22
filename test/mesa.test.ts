@@ -7,7 +7,7 @@ const agora = Date.UTC(2026, 11, 22);
 const dia = (m: number, d: number, a = 2026) => Date.UTC(a, m - 1, d);
 
 test('histórico: soma 12 meses, regularidade, meses pagos, range de 52 semanas', () => {
-  const ev = Array.from({ length: 12 }, (_, i) => ({ t: dia(i + 1, 10), valor: 0.1 })).concat([{ t: dia(11, 10, 2025), valor: 9 }]);   // o de 2025 fica fora
+  const ev = Array.from({ length: 12 }, (_, i) => ({ t: dia(i + 1, 10), valor: 0.1 })).concat([{ t: dia(11, 10, 2025), valor: 9 }]);   // mensal: só 12 meses
   const r = resumirHistorico('MXRF11', 8.59, [9.5, 8.2, 9.1, null as any], ev, 'teste', agora);
   assert.equal(r.div_12m, 1.2); assert.equal(r.pagamentos_12m, 12); assert.equal(r.mensal, true);
   assert.deepEqual([r.hi52, r.lo52], [9.5, 8.2]);
@@ -42,4 +42,14 @@ test('guarda: queda brusca vinda do Yahoo não substitui o dado anterior; brapi 
   assert.equal(provavelIncompleto(0.93, 0.258, 'Yahoo Finance (12 meses)'), true);     // ITUB4: Yahoo sem JCP
   assert.equal(provavelIncompleto(0.93, 0.258, 'brapi.dev (B3, 12 meses) + Yahoo (52 semanas)'), false);
   assert.equal(provavelIncompleto(1.2, 0.1, 'Yahoo Finance (12 meses)'), false);
+});
+
+test('pagador anual: dividendo que caiu fora da janela de 12 meses entra pela média de 24 meses (Bazin)', () => {
+  // ITUB4 real: grande dividendo em 09/12/2025, 13 dias antes da janela; JCPs trimestrais no resto
+  const ev = [{ t: dia(12, 9, 2025), valor: 1.81 }, { t: dia(12, 9, 2025), valor: 0.36 }, { t: dia(2, 17, 2025), valor: 1.4 }, { t: dia(6, 9, 2025), valor: 0.32 }, { t: dia(8, 18, 2025), valor: 0.35 },
+    { t: dia(3, 19), valor: 0.35 }, { t: dia(6, 18), valor: 0.36 }, { t: dia(1, 1, 2025), valor: 0.02 }, { t: dia(3, 1, 2027), valor: 5 }];   // o de 2027 é anúncio futuro: fora
+  const r = resumirHistorico('ITUB4', 39.17, [40], ev, 'brapi', agora);
+  assert.equal(r.mensal, false);
+  assert.ok(Math.abs(r.div_12m - (1.81 + 0.36 + 1.4 + 0.32 + 0.35 + 0.35 + 0.36 + 0.02) / 2) < 1e-3, String(r.div_12m));
+  assert.match(r.fonte, /24 meses/);
 });
