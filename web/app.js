@@ -302,7 +302,8 @@ function cardOrdem(s) {
     o.compra ? `<a class="btn ghost" href="#/registrar?tipo=compra&ticker=${encodeURIComponent(o.compra.ticker)}&qtd=${o.compra.qtd}&preco=${o.compra.preco}">Registrar compra executada</a>` : '',
     o.renda_fixa > 0 ? `<a class="btn ghost" href="#/registrar?tipo=aplicacao_rf&valor=${o.renda_fixa}">Registrar aplicação RF</a>` : '',
   ].join('');
-  return `<div class="card"><div class="eyebrow">Ordem de execução · aporte mínimo de ${brl(ap)}${s.totais?.aporte_medio > ap ? ` · seu ritmo real é ${brl(s.totais.aporte_medio, 0)}/mês` : ''}</div>
+  const P = s.aporte_plano;
+  return `<div class="card"><div class="eyebrow">Ordem de execução · ${P?.ativo ? `aporte-alvo de ${P.alvo_ano.ano}: ${brl(o.aporte ?? P.alvo_ano.valor, 0)}` : `aporte mínimo de ${brl(ap)}`}${!P?.ativo && s.totais?.aporte_medio > ap ? ` · seu ritmo real é ${brl(s.totais.aporte_medio, 0)}/mês` : ''}</div>
     ${linhas ? `<div class="ord-lista">${linhas}</div>` : `<p class="muted">Sem destino: defina o aporte mensal nos Ajustes.</p>`}
     ${just ? `<p class="faint ord-just">${esc(just)}.</p>` : ''}
     ${(() => { const extra = Math.round(((o.renda_fixa || 0) + (o.compra?.valor || 0) - ap) * 100) / 100; return extra > 0.004 ? `<p class="faint ord-just">Inclui ${brl(extra)} que já estavam no caixa da conta.</p>` : ''; })()}
@@ -360,7 +361,7 @@ function heroCockpit(s) {
     </div>
     <div class="hero-marco"><div class="hero-marco-topo"><span>Rumo a ${brl(m.proximo_marco, 0)}/mês</span><b class="num">${nf(m.progresso_marco, 1)}%</b></div>
       <div class="hero-barra"><i style="width:${Math.min(100, m.progresso_marco)}%"></i></div>
-      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês${(() => { const r = (s.radar || []).find(x => !x.atingido); const p = (n) => n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return r?.meses ? ` · ~${p(r.meses)} no seu ritmo real (${brl(s.totais.aporte_projecao || 0, 0)}/mês)${r.meses_aporte_dobrado ? `, ~${p(r.meses_aporte_dobrado)} com o dobro` : ''}` : ''; })()} · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
+      <div class="hero-marco-pe">faltam ${brl(m.falta_marco)}/mês${(() => { const r = (s.radar || []).find(x => !x.atingido); const p = (n) => n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; const n = r?.meses_estrategia ?? r?.meses; return n ? ` · ~${p(n)} ${r.meses_estrategia ? `com a estratégia de aporte crescente (${brl(s.aporte_plano?.alvo_ano?.valor || 0, 0)}/mês, +${nf(s.aporte_plano?.crescimento_nominal || 0, 1)}% ao ano)` : `no seu ritmo real (${brl(s.totais.aporte_projecao || 0, 0)}/mês)`}` : ''; })()} · missão ${brl(m.meta_mensal, 0)}/mês</div></div>
   </section>`;
 }
 
@@ -736,10 +737,15 @@ function plano() {
     <section class="card"><h2>Conselho ampliado · 4 pilares</h2><p class="faint" style="margin-top:-4px">Somam-se às 5 lentes e às regras de engajamento: nada foi substituído. O Manuel cita a lente ou o pilar que sustenta cada decisão; em conflito, vale a regra que mais protege o capital.</p>
       <div class="grid g2">${PILARES.map(([n, o, r]) => `<p style="margin:0 0 10px"><b>${n}</b> <span class="tag">${o}</span><br><span class="faint">${r}</span></p>`).join('')}</div>
       <p class="faint">Baldes: <b>Base Patrimonial</b> (matriz 5x20, nunca vende no prejuízo) · <b>Capital de Risco</b> (${esc((s.baldes?.risco?.tickers || []).join(', ') || '—')}: tese escrita, ${s.matriz?.regras?.risco_aporte_pct ?? 0}% do aporte, teto 5%, revisão a −20%, corte a ${s.matriz?.regras?.risco_stop_duro ?? -80}%, realização de 1/3 a +50%).</p></section>
-    <section class="card"><h2>Projeção dos marcos</h2><p class="faint">Aporte mensal de ${brl(s.aporte_mensal ?? 0)} e reinvestimento de 100% dos proventos, a partir do patrimônio atual.</p>
-      <div class="table-wrap"><table><thead><tr><th>Renda/mês</th>${Object.entries(proj.cenarios).map(([n, c]) => `<th>${({ aporte_dobrado: 'aporte em dobro', aporte_minimo: 'só o mínimo', base: 'base (ritmo real)' })[n] || n}<span class="nm">DY ${c.dy}% · +${c.valorizacao}% a.a.${c.aporte ? ` · ${brl(c.aporte, 0)}/mês` : ''}</span></th>`).join('')}</tr></thead><tbody>
-      ${proj.marcos.base.map((m, i) => `<tr><td>${brl(m.renda, 0)}</td>${Object.keys(proj.cenarios).map(n => `<td>${anos(proj.marcos[n][i].meses)}</td>`).join('')}</tr>`).join('')}
-      </tbody></table></div></section>`);
+    <section class="card"><h2>Projeção dos marcos</h2>${(() => {
+      const P = s.aporte_plano, est = !!(P?.ativo && proj.cenarios.estrategia);
+      const cols = est ? [['estrategia', 'Com a estratégia'], ['estrategia_conservador', 'Conservador'], ['estrategia_otimista', 'Otimista'], ['base', 'Aporte parado']]
+        : [['base', 'Base'], ['conservador', 'Conservador'], ['otimista', 'Otimista'], ['aporte_dobrado', 'Aporte em dobro']];
+      const prem = (c) => `DY ${nf(c.dy, 1)}% · +${nf(c.valorizacao, 0)}% a.a.${c.crescimento ? ` · aporte +${nf(c.crescimento, 1)}%/ano` : ''}`;
+      return `<p class="faint">${est ? `Com a estratégia: aporte de ${brl(P.alvo_proximo.valor, 0)}/mês em ${P.alvo_proximo.ano}, subindo ${nf(P.crescimento_real, 0)}% acima da inflação todo janeiro. Aporte parado: o ritmo de hoje (${brl(s.totais?.aporte_projecao ?? 0, 0)}/mês) para sempre.` : `Seu ritmo real de ${brl(s.totais?.aporte_projecao ?? 0, 0)}/mês.`} Proventos 100% reinvestidos, a partir do patrimônio atual.</p>
+      <div class="table-wrap"><table class="proj"><thead><tr><th>Renda/mês</th>${cols.filter(([k]) => proj.cenarios[k]).map(([k, t]) => `<th>${t}<span class="nm">${prem(proj.cenarios[k])}</span></th>`).join('')}</tr></thead><tbody>
+      ${proj.marcos.base.map((m, i) => `<tr><td>${brl(m.renda, 0)}</td>${cols.filter(([k]) => proj.cenarios[k]).map(([k], j) => `<td class="num">${j === 0 ? '<b>' : ''}${anos(proj.marcos[k][i]?.meses)}${j === 0 ? '</b>' : ''}</td>`).join('')}</tr>`).join('')}`;
+    })()}</tbody></table></div></section>`);
 }
 
 // ───────── ajustes ─────────
@@ -1097,7 +1103,7 @@ async function estrategia() {
     const R = S.roteiro, fim = R.meses[R.meses.length - 1];
     return frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
       <div class="card ponte"><div class="eyebrow">Objetivo</div><p>Chegar a ${brl(S.missao?.meta_mensal ?? 0)}/mês em proventos com o Método INSA.</p>
-        <p class="faint">Patrimônio hoje ${brl(S.totais.patrimonio)} · renda ${brl(S.totais.renda_mes_estimada)}/mês. No seu ritmo (${brl(R.aporte_mensal)}/mês), em 12 meses: ${brl(fim.meta_patrimonio)} e ${brl(fim.meta_renda)}/mês.</p></div>
+        <p class="faint">Patrimônio hoje ${brl(S.totais.patrimonio)} · renda ${brl(S.totais.renda_mes_estimada)}/mês. Com o aporte-alvo (${brl(R.aporte_mensal)}/mês), em 12 meses: ${brl(fim.meta_patrimonio)} e ${brl(fim.meta_renda)}/mês.</p></div>
       <section class="card"><h2>Roteiro dos 12 meses</h2><div class="table-wrap"><table><thead><tr><th>Mês</th><th>Compras sugeridas</th><th>Meta de patrimônio</th><th>Meta de renda</th></tr></thead><tbody>
         ${R.meses.map((r, i) => `<tr class="${i === 0 ? 'atual' : ''}"><td>${esc(r.rotulo)}${i === 0 ? ' ◀ próximo' : ''}</td><td>${esc(r.compras)}</td><td class="num">${brl(r.meta_patrimonio)}</td><td class="num">${brl(r.meta_renda)}</td></tr>`).join('')}</tbody></table></div>
         <p class="faint">Calculado pelo motor de ordem com a sua matriz, preços de hoje, o seu ritmo de aporte e proventos reinvestidos. Não projeta valorização nem queda.</p></section>`);
@@ -1109,7 +1115,7 @@ async function estrategia() {
   const R = S.roteiro || { meses: [], aporte_mensal: 0 };
   const rot = R.meses;
   const fim = rot[rot.length - 1];
-  const posRot = fim ? `No seu ritmo real (${brl(R.aporte_mensal)}/mês), em 12 meses: patrimônio ${brl(fim.meta_patrimonio)} e renda ${brl(fim.meta_renda)}/mês.` : '';
+  const posRot = fim ? `Com o aporte-alvo de ${brl(R.aporte_mensal)}/mês, em 12 meses: patrimônio ${brl(fim.meta_patrimonio)} e renda ${brl(fim.meta_renda)}/mês.` : '';
   const tbl = (cab, linhas) => `<div class="table-wrap"><table><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas.join('')}</tbody></table></div>`;
   frame('estrategia', `<div class="eyebrow">Estratégia</div><h1>Plano de guerra</h1>
     <div class="card ponte"><div class="eyebrow">Objetivo</div><p>${esc(e.objetivo)}</p>
@@ -1120,7 +1126,7 @@ async function estrategia() {
       <div class="card"><h2>Caixa de proventos</h2><ol style="padding-left:18px;margin:0">${(e.caixa_de_proventos || []).map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol></div>
     </section>
     <section class="card"><h2>Roteiro dos 12 meses</h2>${tbl(['Mês', 'Compras sugeridas', 'Meta de patrimônio', 'Meta de renda'], rot.map((r, i) => `<tr class="${i === 0 ? 'atual' : ''}"><td>${esc(r.rotulo)}${i === 0 ? ' ◀ próximo' : ''}</td><td>${esc(r.compras)}</td><td class="num">${brl(r.meta_patrimonio)}</td><td class="num">${brl(r.meta_renda)}</td></tr>`))}
-      <p class="faint">Calculado hoje pelo motor de ordem, mês a mês: aporte de ${brl(R.aporte_mensal)}/mês (sua média real), matriz atual com as travas, preços de hoje e proventos reinvestidos. Não projeta valorização nem queda; muda sozinho quando os preços, o caixa ou a matriz mudam. Cada aporte real segue o plano do cockpit.</p></section>
+      <p class="faint">Calculado hoje pelo motor de ordem, mês a mês: aporte de ${brl(R.aporte_mensal)}/mês (o alvo da estratégia de aporte crescente), matriz atual com as travas, preços de hoje e proventos reinvestidos. Não projeta valorização nem queda; muda sozinho quando os preços, o caixa ou a matriz mudam. Cada aporte real segue o plano do cockpit.</p></section>
     <section class="grid g2">
       <div class="card"><h2>Calendário de proventos</h2><p class="muted">${esc(e.calendario?.leitura || '')}</p>
         ${tbl(['Ativo', 'Frequência', 'Meses'], (e.calendario?.pagadores || []).map(p => `<tr><td><span class="tk">${esc(p.ticker)}</span></td><td>${esc(p.frequencia)}</td><td style="white-space:normal;text-align:left">${esc(p.meses)}</td></tr>`))}
@@ -1137,7 +1143,7 @@ async function estrategia() {
     <section class="grid g2">
       <div class="card"><h2>Metas de renda</h2><p class="faint" style="margin-top:-4px">${S.aporte_plano?.ativo ? `Com a estratégia: ${brl(S.aporte_plano.alvo_proximo.valor, 0)}/mês em ${S.aporte_plano.alvo_proximo.ano}, +${nf(S.aporte_plano.crescimento_nominal, 1)}% ao ano. Aporte parado: seu ritmo de hoje (${brl(t.aporte_projecao ?? 0)}/mês) para sempre.` : `Calculadas hoje no seu ritmo real (${brl(t.aporte_projecao ?? 0)}/mês)`}. Proventos reinvestidos.</p>
         ${(() => { const est = !!S.aporte_plano?.ativo; return tbl(['Renda/mês', 'Progresso', ...(est ? ['Com a estratégia'] : []), 'Aporte parado', 'Com o dobro'], (S.radar || []).map(m => { const f = (n) => n == null ? '—' : n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; return `<tr><td>${brl(m.marco, 0)}</td><td class="num">${m.atingido ? 'atingido' : pct(m.progresso)}</td>${est ? `<td><b>${m.atingido ? '—' : f(m.meses_estrategia)}</b></td>` : ''}<td class="faint">${m.atingido ? '—' : f(m.meses)}</td><td class="faint">${m.atingido ? '—' : f(m.meses_aporte_dobrado)}</td></tr>`; })); })()}
-        ${tbl(['Cenário', 'Premissa', 'R$ 100/mês', 'R$ 1.000/mês'], ['conservador', 'base', 'otimista'].map(k => { const c = S.projecao?.cenarios?.[k], mk = S.projecao?.marcos?.[k] || []; const g = (r) => { const n = mk.find(x => x.renda === r)?.meses; return n == null ? '—' : n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; }; return c ? `<tr><td>${esc(k[0].toUpperCase() + k.slice(1))}</td><td class="faint" style="white-space:normal;text-align:left">DY ${nf(c.dy, 1)}% + valorização ${nf(c.valorizacao, 0)}% a.a.</td><td>${g(100)}</td><td>${g(1000)}</td></tr>` : ''; }))}</div>
+        ${tbl(['Cenário', 'Premissa', 'R$ 1.000/mês', `${brl(S.missao?.meta_mensal ?? 20000, 0)}/mês`], (S.projecao?.cenarios?.estrategia ? ['estrategia_conservador', 'estrategia', 'estrategia_otimista'] : ['conservador', 'base', 'otimista']).map(k => { const c = S.projecao?.cenarios?.[k], mk = S.projecao?.marcos?.[k] || []; const g = (r) => { const n = mk.find(x => x.renda === r)?.meses; return n == null ? '—' : n < 24 ? `${n} meses` : `${nf(n / 12, 1)} anos`; }; const nome = ({ estrategia: 'Base', estrategia_conservador: 'Conservador', estrategia_otimista: 'Otimista' })[k] || (k[0].toUpperCase() + k.slice(1)); return c ? `<tr><td>${esc(nome)}</td><td class="faint" style="white-space:normal;text-align:left">DY ${nf(c.dy, 1)}% + valorização ${nf(c.valorizacao, 0)}% a.a.${c.crescimento ? ` · aporte +${nf(c.crescimento, 1)}%/ano` : ''}</td><td>${g(1000)}</td><td>${g(S.missao?.meta_mensal ?? 20000)}</td></tr>` : ''; }))}</div>
       <div class="card"><h2>Indicadores do mês (10 min)</h2><ol style="padding-left:18px;margin:0">${(e.indicadores_mensais || []).map(r => `<li style="margin-bottom:8px">${esc(r)}</li>`).join('')}</ol>
         <p class="muted">${esc(e.checklist_anual || '')}</p></div>
     </section>

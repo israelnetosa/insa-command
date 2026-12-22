@@ -193,7 +193,11 @@ export function projecao(patrimonio: number, aporte: number, marcos: number[], d
     base:            { dy: r1(dy), valorizacao: 2, aporte },
     otimista:        { dy: r1(dy + 1), valorizacao: 4, aporte },
     aporte_dobrado:  { dy: r1(dy), valorizacao: 2, aporte: aporte * 2 },
-    ...(estrategia && estrategia.crescimento > 0 ? { estrategia: { dy: r1(dy), valorizacao: 2, aporte: estrategia.aporte, crescimento: r1(estrategia.crescimento * 100) } } : {}),
+    ...(estrategia && estrategia.crescimento > 0 ? {
+      estrategia: { dy: r1(dy), valorizacao: 2, aporte: estrategia.aporte, crescimento: r1(estrategia.crescimento * 100) },
+      estrategia_conservador: { dy: r1(dy - 1.5), valorizacao: 0, aporte: estrategia.aporte, crescimento: r1(estrategia.crescimento * 100) },
+      estrategia_otimista: { dy: r1(dy + 1), valorizacao: 4, aporte: estrategia.aporte, crescimento: r1(estrategia.crescimento * 100) },
+    } : {}),
     ...(aporteMinimo > 0 && aporteMinimo < aporte ? { aporte_minimo: { dy: r1(dy), valorizacao: 2, aporte: aporteMinimo } } : {}),
   };
   const out: Record<string, { renda: number; meses: number | null }[]> = {};
@@ -352,7 +356,10 @@ export function buildState(input: {
     l.alvo_individual = ai?.alvo ?? 0; l.bloco = ai?.bloco ?? null; l.bloco_status = b?.status ?? null;
     l.peso_patrimonio = patrimonio ? r2(l.valor / patrimonio * 100) : 0;
   }
-  const ordemMensal = ordemAporte(posM, caixa, rf, input.aporte_mensal || 0, MZ, precos);
+  // a ordem do mês usa o aporte-alvo da estratégia (aporte crescente); o aporte mínimo dos Ajustes é o piso
+  const planoOrdem = planoAporte(input.aporte_plano, Math.max(input.aporte_mensal || 0, aporteMedio(input.movements, input.agora).media), MZ, input.agora ?? new Date());
+  const aporteDoMes = planoOrdem.ativo ? Math.max(input.aporte_mensal || 0, planoOrdem.alvo_ano.valor) : (input.aporte_mensal || 0);
+  const ordemMensal = ordemAporte(posM, caixa, rf, aporteDoMes, MZ, precos);
   const bal = baldes(posM, caixa, rf, MZ, precos);
   for (const g of bal.gatilhos) if (g.gatilho) alertas.push({ nivel: g.gatilho === 'corte' ? 'critico' : 'atencao', texto: `Capital de Risco · ${g.ticker} ${g.texto}.` });
   if (bal.risco.acima_do_teto) alertas.push({ nivel: 'atencao', texto: `Capital de Risco em ${bal.risco.peso.toLocaleString('pt-BR')}% do patrimônio (teto ${bal.risco.teto}%): nenhum aporte novo nele.` });

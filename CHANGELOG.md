@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.44.3 · 22/12/2026
+- Fases e regras · Projeção dos marcos refeita pela estratégia de aporte crescente (com a estratégia, conservador, otimista e aporte parado), sem o "aporte de R$ 500" antigo e com os cabeçalhos legíveis.
+- A ordem do mês no Cockpit passa a usar o aporte-alvo do ano (o aporte mínimo dos Ajustes vira só o piso). O prazo do próximo marco no Cockpit e os cenários da Estratégia seguem a mesma conta.
+
 ## 2.44.2 · 22/12/2026
 - Acesso simples: Face ID / digital (passkey) é o caminho principal. Fica guardado no iCloud (iPhone, iPad, Mac) ou na conta Google (Android), sem senha e sem configuração extra. O Google continua como opção quando a nuvem tiver o ID configurado.
 - Removidos "Entrar com a Apple" e o e-mail com código (exigiam conta paga de desenvolvedor e domínio próprio).
