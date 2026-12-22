@@ -320,6 +320,7 @@ export function buildState(input: {
 
   // Provento já pago pela empresa (data de pagamento da B3) e ainda não registrado no razão: avisa para conferir o extrato
   const hojeMs = (input.agora ?? new Date()).getTime();
+  const proventosPendentes: { ticker: string; pagamento: string; valor_estimado: number }[] = [];
   for (const l of linhas) {
     const a: any = A.get(l.ticker); if (!a?.proventos_json) continue;
     let evs: { data: string; valor: number; pagamento?: string }[] = [];
@@ -331,6 +332,7 @@ export function buildState(input: {
       const registrado = input.movements.some((m: any) => m.tipo === 'provento' && m.ticker === l.ticker && !m.anulado
         && Math.abs(Date.parse(m.data) - pg) <= 20 * 864e5);
       const estimado = r2(ev.valor * l.qtd);
+      if (!registrado && estimado >= 0.05) proventosPendentes.push({ ticker: l.ticker, pagamento: ev.pagamento, valor_estimado: estimado });
       if (!registrado && estimado >= 0.05) alertas.push({ nivel: 'info', texto: `Provento de ${l.ticker} pago em ${ev.pagamento.split('-').reverse().join('/')} (≈ ${estimado.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}) ainda não está no razão: confira o extrato e lance em Registrar.` });
     }
   }
@@ -387,7 +389,7 @@ export function buildState(input: {
     calendario: porMes,
     matriz: { ...matriz, regras: MZ },
     plano: ordemAporte(posM, caixa, rf, 0, MZ, precos),
-    roteiro, oportunidades: mesa, dados_mercado: dadosMercado,
+    roteiro, oportunidades: mesa, dados_mercado: dadosMercado, proventos_pendentes: proventosPendentes,
     ordem_mensal: ordemMensal,
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),

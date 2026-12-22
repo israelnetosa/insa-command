@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.40.0 — Escrivão: conferência diária com o Nubank (o banco prevalece)
+- Todo dia o Escrivão compara posições, renda fixa, caixa e proventos do razão com o Open Finance e lista as pendências, cada uma com a correção pronta (o banco prevalece).
+- Proventos: cruza o que a empresa pagou (data de pagamento da B3) com os créditos da conta no Nubank; usa o valor do banco quando o crédito aparece.
+- Cockpit: "Carteira em dia" ou as pendências com o botão Lançar (o toque é a confirmação do Comandante) e "conferir agora". QG: o Escrivão mostra o estado; o Manuel recebe a conferência no dossiê.
+
 ## 2.39.0 — Controles do fechamento de dezembro
 - Conferência com o banco compara o total da renda fixa (app × CDBs/títulos) e conta diferença acima de R$ 1 como divergência.
 - Ajuste de caixa positivo acima de R$ 20 pergunta se foi aporte e oferece lançar como aporte (ajuste não entra no ritmo real); o Manuel propõe depósito sempre como aporte.

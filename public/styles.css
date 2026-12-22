@@ -1082,3 +1082,11 @@ body.falando .ob-pulso { animation-duration: .9s; border-color: rgba(255,179,71,
 .mesa .mesa-b > i { display: block; height: 100%; background: linear-gradient(90deg, #48e5ff, #ffb347); }
 .mesa tr.fora { opacity: .55; }
 .mesa td .tag { font-size: 10px; }
+
+/* ───────── Escrivão: conferência com o banco ───────── */
+.auditoria .aud-topo { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.auditoria .aud-topo .linkbtn { margin-left: auto; }
+.auditoria .aud-lista { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 8px; }
+.auditoria .aud-lista li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 8px 10px; border: 1px solid rgba(255,179,71,.25); border-radius: 10px; }
+.auditoria .aud-lista li span { flex: 1; }
+@media (max-width: 620px) { .auditoria .aud-lista li { flex-direction: column; align-items: stretch; } }
