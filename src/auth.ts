@@ -7,6 +7,7 @@ import {
   generateAuthenticationOptions, verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { isoBase64URL } from '@simplewebauthn/server/helpers';
+import { verificarGoogle } from './google.ts';
 
 export interface Env {
   DB: D1Database;
@@ -21,6 +22,8 @@ export interface Env {
   GEMINI_API_KEY?: string;
   /** 'cliente' numa nuvem de cliente (matriz limpa, onboarding, Manuel genérico); ausente na nuvem do dono. */
   EDICAO?: string;
+  /** ID do cliente OAuth do Google (público). Sem ele, o botão "Continuar com Google" não aparece. */
+  GOOGLE_CLIENT_ID?: string;
   /** Presente só no app de Windows: troca passkey + cookie por bloqueio local com PIN. */
   DESKTOP?: {
     session(): Promise<Record<string, unknown>>;
@@ -157,8 +160,10 @@ export async function handleAuth(req: Request, env: Env, path: string): Promise<
       }
     }
     const existing = await env.DB.prepare('SELECT id, transports FROM credentials').all<{ id: string; transports: string | null }>();
+    const pf = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'perfil'`).first<{ valor: string }>().catch(() => null);
+    const nomeDono = (pf ? JSON.parse(pf.valor).nome : '') || 'Comandante';
     const options = await generateRegistrationOptions({
-      rpName: 'INSA Command', rpID, userName: 'comandante', userDisplayName: 'Comandante',
+      rpName: 'INSA Command', rpID, userName: `${nomeDono} · ${rpID.split('.')[0]}`, userDisplayName: nomeDono,
       userID: new Uint8Array(enc.encode('insa-owner')),
       attestationType: 'none',
       excludeCredentials: existing.results.map(c => ({ id: c.id, transports: c.transports ? JSON.parse(c.transports) : undefined })),
@@ -264,6 +269,38 @@ export async function handleAuth(req: Request, env: Env, path: string): Promise<
     if (!row || row.expira < Date.now()) { await audit(env, 'pareamento_invalido'); return json({ erro: 'Código inválido ou expirado. Gere um novo no aparelho conectado.' }, 401); }
     const s = await criarSessao(req, env, DEVICE_DAYS, rotuloDe(b, req));
     await audit(env, 'dispositivo_pareado', { rotulo: rotuloDe(b, req) });
+    return json({ ok: true, ...(new URL(req.url).searchParams.get('token') === '1' ? { token: s.tok } : {}) }, 200, { 'Set-Cookie': s.cookie });
+  }
+
+  // Métodos de entrada disponíveis nesta nuvem (para a tela de login).
+  if (path === '/api/auth/metodos' && req.method === 'GET') {
+    const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM credentials').first<{ n: number }>();
+    const g = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'google'`).first<{ valor: string }>();
+    const gv = g ? JSON.parse(g.valor) : null;
+    const logado = !!(await currentSession(req, env));
+    return json({ google_client_id: env.GOOGLE_CLIENT_ID?.trim() || null, passkeys: n?.n ?? 0, google: gv ? (logado ? { email: gv.email } : { vinculado: true }) : null });
+  }
+
+  // Continuar com Google: com sessão, vincula a conta Google ao Comandante; sem sessão, entra se for a conta vinculada.
+  if (path === '/api/auth/google' && req.method === 'POST') {
+    if (!env.GOOGLE_CLIENT_ID) return json({ erro: 'Login com Google não está ativo nesta nuvem.' }, 404);
+    if (await tentativasRecentes(env, 'google_recusado') >= 10) return json({ erro: 'Muitas tentativas. Aguarde 1 hora.' }, 429);
+    const b: any = await req.json().catch(() => ({}));
+    let conta;
+    try { conta = await verificarGoogle(String(b.credential ?? ''), env.GOOGLE_CLIENT_ID.trim()); }
+    catch (e) { await audit(env, 'google_recusado', { motivo: (e as Error).message }); return json({ erro: (e as Error).message }, 401); }
+    const sessao = await currentSession(req, env);
+    const g = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'google'`).first<{ valor: string }>();
+    const vinc = g ? JSON.parse(g.valor) : null;
+    if (sessao) {
+      if (vinc && vinc.sub !== conta.sub && !b.trocar) return json({ erro: `Já existe outra conta Google vinculada (${vinc.email}).`, trocar: true }, 409);
+      await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('google', ?)`).bind(JSON.stringify({ sub: conta.sub, email: conta.email, em: new Date().toISOString() })).run();
+      await audit(env, 'google_vinculado', { email: conta.email });
+      return json({ ok: true, vinculado: true, email: conta.email });
+    }
+    if (!vinc || vinc.sub !== conta.sub) { await audit(env, 'google_recusado', { email: conta.email }); return json({ erro: 'Esta conta Google não é a do Comandante desta nuvem.' }, 403); }
+    const s = await criarSessao(req, env, DEVICE_DAYS, rotuloDe(b, req));
+    await audit(env, 'login_google', { email: conta.email, rotulo: rotuloDe(b, req) });
     return json({ ok: true, ...(new URL(req.url).searchParams.get('token') === '1' ? { token: s.tok } : {}) }, 200, { 'Set-Cookie': s.cookie });
   }
 
