@@ -101,7 +101,12 @@ export function decidir(e: {
       r = 0;
     }
     if (r > tol) { lanc.unshift({ tipo: 'aporte', data: e.hoje, valor: r, nota: 'Automático: depósito visto no saldo do Nubank' }); textos.unshift(`aporte de ${brl(r)}`); }
-    else if (r < -tol) bloqueios.push(`saíram ${brl(-r)} do caixa sem explicação (retirada, taxa ou provento já lançado como outra coisa?)`);
+    else if (r < -tol) {
+      // dinheiro saiu da carteira (ex.: reserva usada para pagar o cartão): retirada é decisão do Comandante, nunca automática
+      lanc.push({ tipo: 'retirada', data: e.hoje, valor: -r, nota: 'Saída da carteira vista no Nubank (confirmada pelo Comandante)' });
+      textos.push(`retirada de ${brl(-r)}`);
+      bloqueios.push(`saíram ${brl(-r)} da carteira${fluxoRF > 0 ? ' depois do resgate da renda fixa' : ''}: confirme se foi uso pessoal (ex.: pagar o cartão). Se foi taxa ou compra, lance no Livro-razão`);
+    }
   }
 
   if (!lanc.length) return bloqueios.length ? { lotes: [{ id: `${e.hoje}:alerta`, texto: 'Divergência com o banco', lancamentos: [], auto: false, motivo: bloqueios.join('; ') }], em_dia: false } : { lotes: [], em_dia: true };

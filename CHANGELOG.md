@@ -2,6 +2,9 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.2 · 24/12/2026
+- Escrivão: dinheiro que sai da carteira (ex.: reserva usada para pagar o cartão) vira proposta de **retirada** pronta para confirmar, em vez de uma divergência sem correção. Nunca é lançada sozinha.
+
 ## 2.45.1 · 22/12/2026
 - "Anote / lembre / guarde / registre na memória …": o Manuel guarda o fato na nota fixa "Memória do Comandante" e confirma em uma frase, sem IA e sem relatório. Os fatos guardados vão sempre para o Manuel em toda conversa.
 - O Manuel responde ao que foi perguntado: o relatório de 4 seções fica só para a leitura do dia, o aporte do mês e a avaliação de um ativo.

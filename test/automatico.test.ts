@@ -66,5 +66,12 @@ test('aplicação em renda fixa sai do caixa', () => {
 test('saída de caixa sem explicação: não lança nada sozinho', () => {
   const r = decidir({ ...base, caixa_app: 100, caixa_banco: 1 });
   assert.equal(r.lotes[0].auto, false);
-  assert.match(r.lotes[0].motivo!, /sem explicação/);
+  assert.match(r.lotes[0].motivo!, /uso pessoal/);
+  assert.deepEqual(r.lotes[0].lancamentos.map(x => [x.tipo, x.valor]), [['retirada', 99]]);
+});
+
+test('resgate da reserva usado fora da carteira: resgate + retirada, esperando o Comandante', () => {
+  const r = decidir({ ...base, caixa_app: 1, caixa_banco: 1, rf: { app: 2000, banco: 1700 } });
+  assert.deepEqual(r.lotes[0].lancamentos.map(x => [x.tipo, x.valor]), [['resgate_rf', 300], ['retirada', 300]]);
+  assert.equal(r.lotes[0].auto, false);
 });
