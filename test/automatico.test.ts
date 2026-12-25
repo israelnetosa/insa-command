@@ -54,7 +54,8 @@ test('provento da B3 e rendimento da renda fixa entram sozinhos; caixa explicado
   const r = decidir({ ...base, caixa_banco: 4, rf: { app: 2000, banco: 2010 }, proventos: [{ ticker: 'AAAA11', pagamento: '2027-01-09', valor_estimado: 3 }] });
   const l = r.lotes[0];
   assert.equal(l.auto, true);
-  assert.deepEqual(l.lancamentos.map(x => x.tipo), ['provento', 'rendimento_rf']);
+  assert.deepEqual(r.lotes.map(x => x.lancamentos.map(y => y.tipo)), [['rendimento_rf'], ['provento']]);
+  assert.ok(r.lotes.every(x => x.auto));
 });
 
 test('aplicação em renda fixa sai do caixa', () => {
@@ -74,4 +75,11 @@ test('resgate da reserva usado fora da carteira: resgate + retirada, esperando o
   const r = decidir({ ...base, caixa_app: 1, caixa_banco: 1, rf: { app: 2000, banco: 1700 } });
   assert.deepEqual(r.lotes[0].lancamentos.map(x => [x.tipo, x.valor]), [['resgate_rf', 300], ['retirada', 300]]);
   assert.equal(r.lotes[0].auto, false);
+});
+
+test('rendimento da renda fixa entra sozinho mesmo com retirada esperando; provento junto da retirada', () => {
+  const r = decidir({ ...base, caixa_app: 200, caixa_banco: 5, rf: { app: 1000, banco: 1003 }, proventos: [{ ticker: 'AAAA11', pagamento: '2027-01-09', valor_estimado: 5 }] });
+  assert.equal(r.lotes[0].auto, true); assert.equal(r.lotes[0].lancamentos[0].valor, 3);
+  assert.equal(r.lotes[1].auto, false);
+  assert.deepEqual(r.lotes[1].lancamentos.map(x => [x.tipo, x.valor]), [['provento', 5], ['retirada', 200]]);
 });

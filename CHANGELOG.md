@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.3 · 25/12/2026
+- Proventos: o pagamento passa a ser identificado no próprio dia em que cai (antes, só depois de 5 dias).
+- Escrivão: o rendimento da renda fixa vai num lote próprio e entra sozinho mesmo quando há outra coisa esperando confirmação (ex.: uma retirada).
+
 ## 2.45.2 · 24/12/2026
 - Escrivão: dinheiro que sai da carteira (ex.: reserva usada para pagar o cartão) vira proposta de **retirada** pronta para confirmar, em vez de uma divergência sem correção. Nunca é lançada sozinha.
 

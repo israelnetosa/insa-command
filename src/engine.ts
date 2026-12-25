@@ -389,7 +389,8 @@ export function buildState(input: {
     for (const ev of evs) {
       if (!ev.pagamento) continue;
       const pg = Date.parse(ev.pagamento);
-      if (!(pg <= hojeMs - 5 * 864e5 && pg >= hojeMs - 60 * 864e5)) continue;
+      // pago até hoje (o crédito cai no dia do pagamento) e nos últimos 60 dias
+      if (!(pg <= hojeMs && pg >= hojeMs - 60 * 864e5)) continue;
       const registrado = input.movements.some((m: any) => m.tipo === 'provento' && m.ticker === l.ticker && !m.anulado
         && Math.abs(Date.parse(m.data) - pg) <= 20 * 864e5);
       // cotas no fim do dia da data-com (quem comprou depois não recebe)

@@ -80,11 +80,14 @@ export function decidir(e: {
   }
 
   // 3) renda fixa: o saldo do banco prevalece; rendimento normal entra direto, movimento grande é aplicação/resgate
+  let loteRF: Lote | null = null;
   let fluxoRF = 0;   // efeito no caixa: aplicação tira (−), resgate põe (+)
   if (e.rf && Math.abs(e.rf.banco - e.rf.app) > tol) {
     const d = r2(e.rf.banco - e.rf.app);
     const rendimentoNormal = Math.abs(d) <= Math.max(5, e.rf.app * 0.03);
-    if (rendimentoNormal) { lanc.push({ tipo: 'rendimento_rf', data: e.hoje, valor: d, nota: `Automático: renda fixa igualada ao Nubank (${brl(e.rf.banco)})` }); textos.push(`renda fixa ${d > 0 ? '+' : ''}${brl(d)} de rendimento`); }
+    // rendimento não mexe no caixa: vai num lote próprio, que entra sozinho mesmo se o resto esperar o Comandante
+    if (rendimentoNormal) loteRF = { id: `${e.hoje}:rf${d}`, texto: `renda fixa ${d > 0 ? '+' : ''}${brl(d)} de rendimento`, auto: true,
+      lancamentos: [{ tipo: 'rendimento_rf', data: e.hoje, valor: d, nota: `Automático: renda fixa igualada ao Nubank (${brl(e.rf.banco)})` }] };
     else if (d > 0) { lanc.push({ tipo: 'aplicacao_rf', data: e.hoje, valor: d, nota: 'Automático: aplicação em renda fixa vista no Nubank' }); fluxoRF = -d; textos.push(`aplicação de ${brl(d)} em renda fixa`); }
     else { lanc.push({ tipo: 'resgate_rf', data: e.hoje, valor: -d, nota: 'Automático: resgate de renda fixa visto no Nubank' }); fluxoRF = -d; textos.push(`resgate de ${brl(-d)} da renda fixa`); }
   }
@@ -109,14 +112,15 @@ export function decidir(e: {
     }
   }
 
-  if (!lanc.length) return bloqueios.length ? { lotes: [{ id: `${e.hoje}:alerta`, texto: 'Divergência com o banco', lancamentos: [], auto: false, motivo: bloqueios.join('; ') }], em_dia: false } : { lotes: [], em_dia: true };
+  const extra = loteRF ? [loteRF] : [];
+  if (!lanc.length) return bloqueios.length ? { lotes: [...extra, { id: `${e.hoje}:alerta`, texto: 'Divergência com o banco', lancamentos: [], auto: false, motivo: bloqueios.join('; ') }], em_dia: false } : { lotes: extra, em_dia: !extra.length };
   // freio: lançamento grande ou dia com muitos lançamentos sempre pede confirmação
   const grande = lanc.find(x => Math.abs((x.valor ?? 0) || (x.qtd ?? 0) * (x.preco ?? 0)) > FREIO.valor_max);
   if (grande) bloqueios.push(`há lançamento acima de ${brl(FREIO.valor_max)} (freio de segurança)`);
   if (lanc.length + (e.ja_hoje ?? 0) > FREIO.por_dia) bloqueios.push(`mais de ${FREIO.por_dia} lançamentos no dia (freio de segurança)`);
   const auto = bloqueios.length === 0;
   return {
-    lotes: [{ id: `${e.hoje}:${lanc.map(x => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? x.valor}`).join('|')}`.slice(0, 180),
+    lotes: [...extra, { id: `${e.hoje}:${lanc.map(x => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? x.valor}`).join('|')}`.slice(0, 180),
       texto: textos.join(' · '), lancamentos: lanc.map(x => ({ ...x, valor: x.valor != null ? r2(x.valor) : x.valor })), auto, motivo: auto ? undefined : bloqueios.join('; ') }],
     em_dia: false,
   };
