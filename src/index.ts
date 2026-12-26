@@ -191,7 +191,7 @@ async function auditoriaBanco(env: Env, forcar = false) {
     conhecidos: [...new Set([...st.posicoes.map((p: any) => p.ticker), ...MZ.blocos.flatMap(b => b.tickers)])],
     eventos: eventos ? JSON.parse(eventos).eventos ?? {} : {}, caixa_app: st.totais.caixa, caixa_banco: caixaBanco,
     rf: conf.renda_fixa ? { app: conf.renda_fixa.app, banco: conf.renda_fixa.banco } : null,
-    proventos: st.proventos_pendentes ?? [], ja_hoje: jaHoje });
+    proventos: st.proventos_pendentes ?? [], proventos_possiveis: st.proventos_possiveis ?? [], sobra_anterior: ant?.sobra ?? 0, ja_hoje: jaHoje });
   const assinatura = (l: any) => l.lancamentos.map((x: any) => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? ''}`).join('|');
   const log: any[] = ((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>().catch(() => null))?.valor ? JSON.parse((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>())!.valor) : []);
   const pendencias: any[] = [];
@@ -217,7 +217,7 @@ async function auditoriaBanco(env: Env, forcar = false) {
   const recentes = log.filter(x => Date.now() - x.em <= 30 * 864e5).slice(0, 60);
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(recentes)).run();
   const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, automaticos: recentes.filter(x => !x.desfeito), conexao: banco.conexao,
-    desfeitos, movimentos_do_banco: Object.values(movBanco).reduce((s0, a) => s0 + a.length, 0) };
+    desfeitos, sobra: dec.sobra ?? 0, movimentos_do_banco: Object.values(movBanco).reduce((s0, a) => s0 + a.length, 0) };
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(res)).run();
   await audit(env, 'auditoria_banco', { em_dia: res.em_dia, pendencias: pendencias.length, automaticos_hoje: recentes.filter(x => x.dia === hoje).length });
   return res;

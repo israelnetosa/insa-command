@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { decidir } from '../src/automatico.ts';
+import { semDataDePagamento } from '../src/engine.ts';
 
 const base = { hoje: '2027-01-10', linhas: [] as any[], precos: { AAAA11: 10, BBBB3: 20 } as Record<string, number>, movimentos_banco: {}, ultima_data_app: {},
   conhecidos: ['AAAA11', 'BBBB3'], eventos: {}, caixa_app: 1, caixa_banco: 1, rf: { app: 2000, banco: 2000 }, proventos: [] as any[] };
@@ -82,4 +83,45 @@ test('rendimento da renda fixa entra sozinho mesmo com retirada esperando; prove
   assert.equal(r.lotes[0].auto, true); assert.equal(r.lotes[0].lancamentos[0].valor, 3);
   assert.equal(r.lotes[1].auto, false);
   assert.deepEqual(r.lotes[1].lancamentos.map(x => [x.tipo, x.valor]), [['provento', 5], ['retirada', 200]]);
+});
+
+const fii = (ticker: string, valor: number) => ({ ticker, data_com: '2027-01-02', valor, fii: true });
+const tipos = (r: ReturnType<typeof decidir>) => r.lotes[0].lancamentos.map(x => [x.tipo, x.ticker ?? null, x.valor]);
+
+test('crédito igual ao provento de um ativo sem data de pagamento entra como provento, não como aporte', () => {
+  const r = decidir({ ...base, caixa_banco: 9, proventos_possiveis: [fii('AAAA11', 8)] });
+  assert.equal(r.lotes[0].auto, true);
+  assert.deepEqual(tipos(r), [['provento', 'AAAA11', 8]]);
+});
+
+test('depósito que não bate com nenhum provento continua aporte', () => {
+  assert.deepEqual(tipos(decidir({ ...base, caixa_banco: 101, proventos_possiveis: [fii('AAAA11', 8)] })), [['aporte', null, 100]]);
+});
+
+test('dois FIIs pagos no mesmo dia; JCP de ação pelo valor líquido', () => {
+  assert.deepEqual(tipos(decidir({ ...base, caixa_banco: 14, proventos_possiveis: [fii('AAAA11', 8), fii('CCCC11', 5)] })), [['provento', 'AAAA11', 8], ['provento', 'CCCC11', 5]]);
+  assert.deepEqual(tipos(decidir({ ...base, caixa_banco: 9.25, proventos_possiveis: [{ ...fii('BBBB3', 10), fii: false }] })), [['provento', 'BBBB3', 8.25]]);
+});
+
+test('mesmo valor em dois ativos: espera o Comandante', () => {
+  const r = decidir({ ...base, caixa_banco: 9, proventos_possiveis: [fii('AAAA11', 8), fii('CCCC11', 8)] });
+  assert.equal(r.lotes[0].auto, false);
+  assert.match(r.lotes[0].motivo!, /AAAA11 ou de CCCC11/);
+  assert.equal(decidir({ ...base, caixa_banco: 9, proventos_possiveis: [fii('AAAA11', 8), { ...fii('AAAA11', 8), data_com: '2026-12-02' }] }).lotes[0].auto, true);
+});
+
+test('centavos que já sobravam no caixa não escondem o provento', () => {
+  assert.equal(decidir({ ...base, caixa_banco: 1.3 }).sobra, 0.3);
+  const r = decidir({ ...base, caixa_banco: 9.3, sobra_anterior: 0.3, proventos_possiveis: [fii('AAAA11', 8)] });
+  assert.deepEqual(tipos(r), [['provento', 'AAAA11', 8]]);
+  assert.equal(r.sobra, 0.3);
+});
+
+test('proventos possíveis: cotas antes da data ex; o que já está no razão sai da lista', () => {
+  const m = (id: number, data: string, tipo: string, x: any) => ({ id, data, tipo, ticker: 'AAAA11', ...x }) as any;
+  const evs = [{ data: '2026-11-16', valor: 1 }, { data: '2026-12-16', valor: 1 }];
+  const movs = [m(1, '2026-11-20', 'saldo_inicial', { qtd: 8, preco: 10 }), m(2, '2026-11-25', 'provento', { valor: 8 }), m(3, '2026-12-16', 'compra', { qtd: 2, preco: 10 })];
+  const agora = Date.parse('2026-12-26');
+  assert.deepEqual(semDataDePagamento('AAAA11', true, evs, movs, agora), [{ ticker: 'AAAA11', data_com: '2026-12-16', valor: 8, fii: true }]);
+  assert.deepEqual(semDataDePagamento('AAAA11', true, evs, [...movs, m(4, '2026-12-25', 'provento', { valor: 8 })], agora), []);
 });

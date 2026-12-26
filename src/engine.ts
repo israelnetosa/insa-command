@@ -166,6 +166,25 @@ export function faseAtual(patrimonio: number, fases: Fase[]): Fase | undefined {
 }
 
 /** Meses até cada marco de renda mensal, com reinvestimento total. */
+/** Proventos sem data de pagamento (fonte Yahoo) que ainda não estão no razão: valor bruto = cotas antes da data ex × R$ por cota.
+ *  Registrado = há provento do ativo entre esta data ex e a seguinte. Vale por 45 dias em FII e 180 em ação (que pode pagar meses depois). */
+export function semDataDePagamento(ticker: string, fii: boolean, eventos: { data: string; valor: number; pagamento?: string }[], movs: Movement[], agoraMs: number) {
+  const evs = eventos.filter(e => !e.pagamento).sort((a, b) => a.data.localeCompare(b.data));
+  const meus = movs.filter(m => m.ticker === ticker && !m.anulado);
+  return evs.flatMap((ev, i) => {
+    const t = Date.parse(ev.data);
+    if (!(t <= agoraMs && t >= agoraMs - (fii ? 45 : 180) * 864e5)) return [];
+    const proxima = evs[i + 1]?.data ?? '9999-12-31';
+    if (meus.some(m => m.tipo === 'provento' && m.data >= ev.data && m.data < proxima)) return [];
+    // quem compra na data ex já não recebe; o saldo inicial é a carteira que já existia antes do razão
+    const qtd = meus.filter(m => m.data < ev.data || m.tipo === 'saldo_inicial').reduce((q, m) =>
+      m.tipo === 'saldo_inicial' || m.tipo === 'compra' ? q + (m.qtd ?? 0) : m.tipo === 'venda' ? q - (m.qtd ?? 0)
+        : m.tipo === 'desdobramento' ? q * (m.qtd ?? 1) : m.tipo === 'grupamento' ? q / (m.qtd ?? 1) : q, 0);
+    const valor = r2(ev.valor * qtd);
+    return valor >= 0.05 ? [{ ticker, data_com: ev.data, valor, fii }] : [];
+  });
+}
+
 /** Aporte médio real: soma dos aportes (menos retiradas) por mês, do primeiro mês com aporte até o mês atual.
  *  O aporte mensal das configurações é o MÍNIMO; a projeção usa o que de fato entra, se for maior. */
 export function aporteMedio(movs: { data: string; tipo: string; valor?: number | null; anulado?: number | boolean | null }[], agora = new Date()) {
@@ -382,10 +401,13 @@ export function buildState(input: {
   // Provento já pago pela empresa (data de pagamento da B3) e ainda não registrado no razão: avisa para conferir o extrato
   const hojeMs = (input.agora ?? new Date()).getTime();
   const proventosPendentes: { ticker: string; pagamento: string; valor_estimado: number }[] = [];
+  // Sem data de pagamento na fonte (Yahoo): não dá para saber quando cai, mas dá para reconhecer o crédito pelo valor
+  const proventosPossiveis: { ticker: string; data_com: string; valor: number; fii: boolean }[] = [];
   for (const l of linhas) {
     const a: any = A.get(l.ticker); if (!a?.proventos_json) continue;
     let evs: { data: string; valor: number; pagamento?: string }[] = [];
     try { evs = JSON.parse(a.proventos_json); } catch { continue; }
+    proventosPossiveis.push(...semDataDePagamento(l.ticker, l.tipo === 'FII', evs, input.movements, hojeMs));
     for (const ev of evs) {
       if (!ev.pagamento) continue;
       const pg = Date.parse(ev.pagamento);
@@ -470,7 +492,7 @@ export function buildState(input: {
     calendario: porMes,
     matriz: { ...matriz, regras: MZ },
     plano: ordemAporte(posM, caixa, rf, 0, MZ, precos),
-    roteiro, oportunidades: mesa, dados_mercado: dadosMercado, proventos_pendentes: proventosPendentes,
+    roteiro, oportunidades: mesa, dados_mercado: dadosMercado, proventos_pendentes: proventosPendentes, proventos_possiveis: proventosPossiveis,
     ordem_mensal: ordemMensal,
     baldes: bal,
     fila_compra: filaCompleta(posM, caixa, rf, MZ, ordemMensal, precos),

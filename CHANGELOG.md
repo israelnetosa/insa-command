@@ -2,6 +2,9 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.4 · 26/12/2026
+- Escrivão: rendimento de ativo sem data de pagamento na fonte (quase todos, menos os da brapi) deixa de virar aporte. O dinheiro que entra é comparado com as cotas na data-com × o provento de cada ativo; se bater, entra como provento. Se servir para mais de um ativo, espera o Comandante.
+
 ## 2.45.3 · 25/12/2026
 - Proventos: o pagamento passa a ser identificado no próprio dia em que cai (antes, só depois de 5 dias).
 - Escrivão: o rendimento da renda fixa vai num lote próprio e entra sozinho mesmo quando há outra coisa esperando confirmação (ex.: uma retirada).
