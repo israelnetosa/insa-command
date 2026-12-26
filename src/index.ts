@@ -1,4 +1,4 @@
-import { decidir } from './automatico.ts';
+import { assinaturaLote as assinatura, automaticosVivos, decidir } from './automatico.ts';
 import { MESTRES } from './mestres.ts';
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
@@ -101,7 +101,8 @@ async function state(env: Env) {
     // a renda fixa rende pelo CDI real (Selic do Banco Central), não por um número fixo no código
     matriz: d.settings.juros?.selic ? { ...(matrizSalva ?? {}), taxa_rf_anual: cdiDe(d.settings.juros.selic), ...(d.settings.juros.ipca_12m != null ? { ipca_12m: d.settings.juros.ipca_12m } : {}) } : matrizSalva,
   });
-  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, auditoria: d.settings.auditoria ?? null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
+  const aud: any = d.settings.auditoria;
+  return { ...st, edicao: cliente ? 'cliente' : 'dono', perfil: d.settings.perfil ?? null, auditoria: aud ? { ...aud, automaticos: automaticosVivos(aud.automaticos ?? [], d.movements) } : null, juros: (d.settings.juros as Juros | undefined) ?? null, mestres: MESTRES, regras: d.settings.regras ?? [], lentes: d.settings.lentes ?? [], fases: fasesDaMatriz(matrizDe(matrizSalva)), aporte_mensal: d.settings.aporte_mensal ?? 0, estrategia: d.settings.estrategia ?? null, vazio: d.movements.length === 0, em_pregao: emPregao() };
 }
 
 async function audit(env: Env, acao: string, dados?: unknown) {
@@ -192,7 +193,6 @@ async function auditoriaBanco(env: Env, forcar = false) {
     eventos: eventos ? JSON.parse(eventos).eventos ?? {} : {}, caixa_app: st.totais.caixa, caixa_banco: caixaBanco,
     rf: conf.renda_fixa ? { app: conf.renda_fixa.app, banco: conf.renda_fixa.banco } : null,
     proventos: st.proventos_pendentes ?? [], proventos_possiveis: st.proventos_possiveis ?? [], sobra_anterior: ant?.sobra ?? 0, ja_hoje: jaHoje });
-  const assinatura = (l: any) => l.lancamentos.map((x: any) => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? ''}`).join('|');
   const log: any[] = ((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>().catch(() => null))?.valor ? JSON.parse((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>())!.valor) : []);
   const pendencias: any[] = [];
   for (const lote of dec.lotes) {
@@ -216,7 +216,7 @@ async function auditoriaBanco(env: Env, forcar = false) {
   }
   const recentes = log.filter(x => Date.now() - x.em <= 30 * 864e5).slice(0, 60);
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(recentes)).run();
-  const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, automaticos: recentes.filter(x => !x.desfeito), conexao: banco.conexao,
+  const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, automaticos: automaticosVivos(recentes, (await loadAll(env)).movements), conexao: banco.conexao,
     desfeitos, sobra: dec.sobra ?? 0, movimentos_do_banco: Object.values(movBanco).reduce((s0, a) => s0 + a.length, 0) };
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(res)).run();
   await audit(env, 'auditoria_banco', { em_dia: res.em_dia, pendencias: pendencias.length, automaticos_hoje: recentes.filter(x => x.dia === hoje).length });
@@ -230,6 +230,7 @@ async function desfazerAuto(env: Env, em: number) {
   if (!lote) throw new LedgerError('Lançamento automático não encontrado.');
   if (Date.now() - lote.em > 30 * 864e5) throw new LedgerError('Passaram mais de 30 dias: anule pelo Livro-razão.');
   const d = await loadAll(env);
+  if (!automaticosVivos([lote], d.movements).length) throw new LedgerError('Este lançamento já foi anulado ou corrigido no Livro-razão.');
   replay(d.movements.map((x: any) => (lote.ids.includes(x.id) ? { ...x, anulado: 1 } : x)));
   for (const id of [...lote.ids].reverse()) await env.DB.prepare('UPDATE movements SET anulado = 1 WHERE id = ?').bind(id).run();
   lote.desfeito = Date.now();

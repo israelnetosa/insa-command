@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decidir } from '../src/automatico.ts';
+import { assinaturaLote, automaticosVivos, decidir } from '../src/automatico.ts';
 import { semDataDePagamento } from '../src/engine.ts';
 
 const base = { hoje: '2027-01-10', linhas: [] as any[], precos: { AAAA11: 10, BBBB3: 20 } as Record<string, number>, movimentos_banco: {}, ultima_data_app: {},
@@ -124,4 +124,16 @@ test('proventos possíveis: cotas antes da data ex; o que já está no razão sa
   const agora = Date.parse('2026-12-26');
   assert.deepEqual(semDataDePagamento('AAAA11', true, evs, movs, agora), [{ ticker: 'AAAA11', data_com: '2026-12-16', valor: 8, fii: true }]);
   assert.deepEqual(semDataDePagamento('AAAA11', true, evs, [...movs, m(4, '2026-12-25', 'provento', { valor: 8 })], agora), []);
+});
+
+test('lançamento reclassificado ou anulado no Livro-razão sai do "Lançado sozinho"', () => {
+  const movs = [{ id: 1, anulado: 1 }, { id: 2, anulado: 0 }, { id: 3, anulado: 1 }, { id: 4, anulado: 0 }];
+  const lotes = [{ ids: [1] }, { ids: [2, 3] }, { ids: [4], desfeito: 5 }];
+  assert.deepEqual(automaticosVivos(lotes, movs), [{ ids: [2, 3] }]);
+});
+
+test('desfazer um aporte bloqueia aquele valor, não os próximos aportes', () => {
+  const de = (caixa: number) => assinaturaLote(decidir({ ...base, caixa_banco: caixa }).lotes[0]);
+  assert.equal(de(9), de(9));
+  assert.notEqual(de(9), de(501));
 });

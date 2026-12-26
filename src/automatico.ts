@@ -163,3 +163,14 @@ export function decidir(e: {
     em_dia: false, ...resto,
   };
 }
+
+/** Identidade de um lote para não repetir o que foi desfeito. O valor entra na conta: desfazer um aporte ou provento bloqueia
+ *  aquele valor, não todos os seguintes. O rendimento da renda fixa muda todo dia: bloqueia pelo tipo. */
+export const assinaturaLote = (l: { lancamentos: Lanc[] }) =>
+  l.lancamentos.map(x => `${x.tipo}${x.ticker ?? ''}${x.qtd ?? (x.tipo === 'rendimento_rf' ? '' : x.valor) ?? ''}`).join('|');
+
+/** Lotes automáticos que ainda valem: sai o que foi desfeito e o que foi todo anulado ou reclassificado no Livro-razão. */
+export function automaticosVivos<T extends { ids: number[]; desfeito?: number }>(lotes: T[], movs: { id?: number; anulado?: number | boolean | null }[]): T[] {
+  const vivos = new Set(movs.filter(m => !m.anulado).map(m => m.id));
+  return lotes.filter(l => !l.desfeito && l.ids.some(id => vivos.has(id)));
+}

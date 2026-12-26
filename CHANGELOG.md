@@ -2,6 +2,10 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.45.5 · 26/12/2026
+- Cockpit: um lançamento automático que foi corrigido ou anulado no Livro-razão sai do "Lançado sozinho".
+- Desfazer um aporte ou provento automático impede só que aquele valor volte a entrar sozinho, não os seguintes.
+
 ## 2.45.4 · 26/12/2026
 - Escrivão: rendimento de ativo sem data de pagamento na fonte (quase todos, menos os da brapi) deixa de virar aporte. O dinheiro que entra é comparado com as cotas na data-com × o provento de cada ativo; se bater, entra como provento. Se servir para mais de um ativo, espera o Comandante.
 
