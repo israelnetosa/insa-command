@@ -79,6 +79,27 @@ export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
   };
 }
 
+export interface MovConta { id: string; conta: string; data: string; valor: number; descricao: string; original: string | null; operacao: string | null; categoria: string | null; status: string | null }
+
+/** Extrato movimento a movimento das contas correntes (Pluggy v2, por cursor). Valor com sinal: entrada +, saída −. */
+export async function lerExtrato(env: PluggyEnv, contas: { id: string; subtipo: string | null }[], desde: string, f: Fetch = fetch): Promise<MovConta[]> {
+  const out: MovConta[] = [];
+  for (const c of contas.filter(x => x.subtipo === 'CHECKING_ACCOUNT')) {
+    let proxima = `?accountId=${encodeURIComponent(c.id)}&dateFrom=${desde}`;
+    for (let p = 0; p < 20 && proxima; p++) {
+      const j = await get(env, f, `/v2/transactions${proxima}`);
+      for (const t of j?.results ?? []) {
+        const v = num(t.amount), d = dia(t.date);
+        if (v == null || !d || !t.id) continue;
+        out.push({ id: String(t.id), conta: c.id, data: d, valor: Math.round((t.type === 'DEBIT' ? -Math.abs(v) : Math.abs(v)) * 100) / 100,
+          descricao: String(t.description ?? ''), original: t.descriptionRaw ?? null, operacao: t.operationType ?? null, categoria: t.category ?? null, status: t.status ?? null });
+      }
+      proxima = typeof j?.next === 'string' && j.next.startsWith('?') ? j.next : '';
+    }
+  }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+
 /** Compara as posições do app com as do banco, por ticker. Tolerância de 1 centavo no preço médio. */
 export function conferir(posicoes: { ticker: string; qtd: number; preco_medio: number; custo: number }[], banco: Awaited<ReturnType<typeof lerBanco>>, rfApp?: number) {
   const B = new Map<string, any>();

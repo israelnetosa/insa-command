@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { lerBanco, conferir } from '../src/banco.ts';
+import { lerBanco, lerExtrato, conferir } from '../src/banco.ts';
 
 const env = { PLUGGY_CLIENT_ID: 'id', PLUGGY_CLIENT_SECRET: 'sec', PLUGGY_ITEM_ID: 'item-1' };
 const resp = (j: unknown, status = 200) => new Response(JSON.stringify(j), { status });
@@ -38,4 +38,15 @@ test('banco: lê investimentos da Pluggy (paginado) e confere com o app', async 
 
 test('banco: sem segredos, erro claro e nenhuma chamada', async () => {
   await assert.rejects(lerBanco({}, (() => { throw new Error('não deveria chamar'); }) as any), /Faltam os segredos/);
+});
+
+test('banco: extrato da conta corrente por cursor, com sinal', async () => {
+  const f = (async (u: string) => {
+    if (u.endsWith('/auth')) return resp({ apiKey: 'k' });
+    if (u.includes('/v2/transactions') && u.includes('after=x')) return resp({ next: null, results: [{ id: '2', type: 'DEBIT', amount: 40, date: '2027-01-03T03:00:00Z', description: 'Compra de FII - AAAA11' }] });
+    if (u.includes('/v2/transactions')) return resp({ next: '?accountId=a&after=x', results: [{ id: '1', type: 'CREDIT', amount: 8.55, date: '2027-01-02T03:00:00Z', description: 'Rendimento AAAA11' }] });
+    return resp({}, 404);
+  }) as any;
+  const m = await lerExtrato(env, [{ id: 'a', subtipo: 'CHECKING_ACCOUNT' }, { id: 'c', subtipo: 'CREDIT_CARD' }], '2027-01-01', f);
+  assert.deepEqual(m.map(x => [x.data, x.valor]), [['2027-01-02', 8.55], ['2027-01-03', -40]]);
 });

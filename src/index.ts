@@ -3,7 +3,7 @@ import { MESTRES } from './mestres.ts';
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
 
-import { lerBanco, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
+import { lerBanco, lerExtrato, conferir, configurado as bancoConfigurado, credenciais, tokenConnect, itemExiste } from './banco';
 import { handleAuth, currentSession, isConfigured, json, type Env } from './auth';
 import { buildState, replay, LedgerError, type Movement } from './engine';
 import { ordemAporte, matrizDe, MATRIZ_LIMPA, UNIVERSO_INSA, blocoDe, fasesDaMatriz, type BlocoId } from './matriz.ts';
@@ -867,6 +867,18 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     const eb = await envBanco();
     const it = eb.PLUGGY_ITEM_ID && credenciais(env) ? await itemExiste(env, fetch, eb.PLUGGY_ITEM_ID) : null;
     return json({ configurado: bancoConfigurado(eb), credenciais: credenciais(env), conexao: it, conectado_no_app: !!(await itemSalvo()), client_id: fmt(env.PLUGGY_CLIENT_ID), client_secret: fmt(env.PLUGGY_CLIENT_SECRET), item_id: fmt(env.PLUGGY_ITEM_ID) });
+  }
+  // Extrato movimento a movimento (só leitura, só para o dono): é dele que saem os lançamentos
+  if (path === '/api/banco/extrato' && req.method === 'GET') {
+    try {
+      const eb = await envBanco();
+      const q = url.searchParams.get('desde') ?? '';
+      const desde = /^\d{4}-\d{2}-\d{2}$/.test(q) ? q : new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10);
+      const banco = await lerBanco(eb);
+      const conta = await lerExtrato(eb, banco.contas, desde);
+      await audit(env, 'banco_extrato', { movimentos: conta.length });
+      return json({ conexao: banco.conexao, conta, investimentos: banco.investimentos.map(i => ({ ticker: i.ticker, nome: i.nome, tipo: i.tipo, saldo: i.saldo, movimentos: i.movimentos })) });
+    } catch (e: any) { return json({ erro: String(e?.message ?? e) }, 502); }
   }
   if (path === '/api/banco/conferencia' && req.method === 'GET') {
     try {
