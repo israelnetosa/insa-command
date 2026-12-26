@@ -79,7 +79,7 @@ export function agentesQG(S, extra = {}) {
   const ult = movs?.find(m => !m.anulado);
   const dias = ult ? Math.floor((Date.now() - new Date(ult.data + 'T12:00:00Z')) / 864e5) : null;
   const aud = S.auditoria;
-  ag.push({ id: 'escrivao', nome: 'Escrivão', posto: 'FILLS', papel: 'Lê o Nubank duas vezes por dia e lança sozinho o que é inequívoco (o banco prevalece)',
+  ag.push({ id: 'escrivao', nome: 'Escrivão', posto: 'FILLS', papel: 'Lê o extrato do Nubank duas vezes por dia, identifica cada movimento e lança como o que é; o que não identifica espera você',
     status: aud ? (aud.em_dia ? 'ok' : 'atencao') : movs == null ? 'off' : banco?.conexao?.ok === false ? 'atencao' : dias != null && dias > 35 ? 'atencao' : 'ok',
     linha: aud ? (aud.em_dia ? `carteira em dia com o Nubank${(aud.automaticos || []).length ? ` · ${(aud.automaticos || []).length} lançado${(aud.automaticos || []).length > 1 ? 's' : ''} sozinho` : ''}` : `${aud.pendencias.length} esperando o Comandante`) : movs == null ? 'lendo o razão…' : ult ? `último lançamento há ${dias} dia${dias === 1 ? '' : 's'} (${ult.tipo.replace('_', ' ')}${ult.ticker ? ' ' + ult.ticker : ''})` : 'razão vazio',
     detalhes: [

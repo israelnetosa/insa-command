@@ -1,4 +1,5 @@
-import { assinaturaLote as assinatura, automaticosVivos, decidir } from './automatico.ts';
+import { assinaturaLote, automaticosVivos, type Lanc } from './automatico.ts';
+import { lerMovimentos, memoriaInicial, registrar, type Memoria, type MovAtivo } from './extrato.ts';
 import { MESTRES } from './mestres.ts';
 // INSA Command · Worker principal
 // Regra de ouro: toda rota /api, exceto login, exige sessão do dono. Nada é público.
@@ -173,52 +174,55 @@ async function auditoriaBanco(env: Env, forcar = false) {
   if (!forcar && ant?.em && Date.now() - ant.em < 10 * 3600_000) return ant;
   const banco = await lerBanco(eb);
   const hoje = agoraLisboa().dia;
-  const contexto = async () => {
-    const st: any = await state(env);
-    const conf = conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0);
-    const cc = banco.contas.filter((c: any) => c.subtipo === 'CHECKING_ACCOUNT');
-    return { st, conf, caixaBanco: cc.length ? cc.reduce((s0: number, c: any) => s0 + (c.saldo ?? 0), 0) : null };
-  };
-  const { st, conf, caixaBanco } = await contexto();
-  const ult = (await env.DB.prepare(`SELECT ticker, MAX(data) AS d FROM movements WHERE anulado = 0 AND ticker IS NOT NULL GROUP BY ticker`).all<any>()).results;
-  const eventos = (await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'eventos_corporativos'`).first<{ valor: string }>().catch(() => null))?.valor;
+  const movs = await lerExtrato(eb, banco.contas, new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10));
+  const ativos: MovAtivo[] = banco.investimentos.flatMap(i => i.ticker ? i.movimentos.map((m: any) => ({ ...m, ticker: i.ticker! })) : []);
+  const st: any = await state(env);
+  const conf = conferir(st.posicoes, banco, st.totais.renda_fixa ?? 0);
+  const cc = banco.contas.filter((c: any) => c.subtipo === 'CHECKING_ACCOUNT');
+  const caixaBanco = cc.length ? cc.reduce((s0: number, c: any) => s0 + (c.saldo ?? 0), 0) : null;
+  const lerAjuste = async (chave: string) => { const r = await env.DB.prepare('SELECT valor FROM settings WHERE chave = ?').bind(chave).first<{ valor: string }>().catch(() => null); return r ? JSON.parse(r.valor) : null; };
+  const gravarAjuste = (chave: string, valor: unknown) => env.DB.prepare('INSERT OR REPLACE INTO settings (chave, valor) VALUES (?, ?)').bind(chave, JSON.stringify(valor)).run();
+  const razao = (await loadAll(env)).movements;
+  // primeira leitura do extrato: o razão já foi conferido pelo saldo até a última auditoria; dali em diante, movimento a movimento
+  const memoria: Memoria = await lerAjuste('extrato') ?? memoriaInicial(movs, ativos, razao, ant?.em ? new Date(ant.em).toISOString().slice(0, 10) : hoje);
+  const eventos = await lerAjuste('eventos_corporativos');
   const desfeitos: string[] = ant?.desfeitos ?? [];
   const jaHoje = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM movements WHERE origem = 'automatico' AND anulado = 0 AND substr(criado_em, 1, 10) = ?`).bind(hoje).first<{ n: number }>().catch(() => null))?.n ?? 0;
-  const movBanco: Record<string, any[]> = {};
-  for (const i of banco.investimentos) if (i.ticker) (movBanco[i.ticker] ??= []).push(...(i.movimentos ?? []));
   const MZ = matrizDe(st.matriz?.regras);
-  const dec = decidir({ hoje, linhas: conf.linhas, precos: Object.fromEntries(st.posicoes.map((p: any) => [p.ticker, p.preco])),
-    movimentos_banco: movBanco, ultima_data_app: Object.fromEntries(ult.map((r: any) => [r.ticker, r.d])),
+  const dec = lerMovimentos({ hoje, movs, ativos, razao, memoria, linhas: conf.linhas, precos: Object.fromEntries(st.posicoes.map((p: any) => [p.ticker, p.preco])),
     conhecidos: [...new Set([...st.posicoes.map((p: any) => p.ticker), ...MZ.blocos.flatMap(b => b.tickers)])],
-    eventos: eventos ? JSON.parse(eventos).eventos ?? {} : {}, caixa_app: st.totais.caixa, caixa_banco: caixaBanco,
-    rf: conf.renda_fixa ? { app: conf.renda_fixa.app, banco: conf.renda_fixa.banco } : null,
-    proventos: st.proventos_pendentes ?? [], proventos_possiveis: st.proventos_possiveis ?? [], sobra_anterior: ant?.sobra ?? 0, ja_hoje: jaHoje });
-  const log: any[] = ((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>().catch(() => null))?.valor ? JSON.parse((await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auto_log'`).first<{ valor: string }>())!.valor) : []);
+    fiis: st.posicoes.filter((p: any) => p.tipo === 'FII').map((p: any) => p.ticker), eventos: eventos?.eventos ?? {},
+    caixa_app: st.totais.caixa, caixa_banco: caixaBanco, rf: conf.renda_fixa ? { app: conf.renda_fixa.app, banco: conf.renda_fixa.banco } : null, ja_hoje: jaHoje,
+    possiveis: [...(st.proventos_possiveis ?? []), ...(st.proventos_pendentes ?? []).map((p: any) => ({ ticker: p.ticker, data_com: p.pagamento, valor: p.valor_estimado, fii: false }))] });
+  const log: any[] = await lerAjuste('auto_log') ?? [];
   const pendencias: any[] = [];
+  const assinatura = (l: { lancamentos: Lanc[]; movs: string[] }) => (l.movs.length ? `extrato:${l.movs.join(',')}` : assinaturaLote(l));
   for (const lote of dec.lotes) {
-    const recusado = lote.lancamentos.length && desfeitos.includes(assinatura(lote));
-    if (lote.auto && !recusado) {
-      // o razão inteiro é revalidado antes de gravar: um lote que quebraria a conta não entra
-      const d = await loadAll(env);
-      const novos = lote.lancamentos.map(x => normalizeMov(x));
-      try { replay([...d.movements, ...novos]); } catch (e: any) { pendencias.push({ tipo: 'caixa', texto: lote.texto, motivo: `não fecha no razão: ${e.message}`, lancamentos: lote.lancamentos }); continue; }
-      const ids: number[] = [];
-      for (const [k, m] of novos.entries()) {
-        const ins = await env.DB.prepare(`INSERT INTO movements (data, tipo, ticker, qtd, preco, valor, custos, subtipo, estimado, nota, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'automatico') RETURNING id`)
-          .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, lote.lancamentos[k].estimado ? 1 : 0, m.nota ?? null).first<{ id: number }>();
-        if (ins?.id) ids.push(ins.id);
-        if (m.ticker) await env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(m.ticker, m.ticker).run();
-        await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'automatico')).catch(() => null);
-      }
-      log.unshift({ em: Date.now(), dia: hoje, texto: lote.texto, ids, assinatura: assinatura(lote), estimado: lote.lancamentos.some(x => x.estimado) });
-      await audit(env, 'lancamento_automatico', { ids, texto: lote.texto });
-    } else pendencias.push({ tipo: 'caixa', texto: lote.texto, motivo: recusado ? 'você desfez este lançamento: confirme se quiser lançar' : lote.motivo, lancamentos: lote.lancamentos });
+    const recusado = lote.auto && desfeitos.includes(assinatura(lote));
+    const pendente = { tipo: 'extrato', texto: lote.texto, motivo: lote.motivo, lancamentos: lote.lancamentos, opcoes: lote.opcoes };
+    if (!lote.auto || recusado) { pendencias.push(recusado ? { ...pendente, motivo: 'você desfez este lançamento: confirme se quiser lançar assim, ou registre o certo no Livro-razão' } : pendente); continue; }
+    // o razão inteiro é revalidado antes de gravar: um lote que quebraria a conta não entra
+    const novos = lote.lancamentos.map(x => normalizeMov(x));
+    try { replay([...(await loadAll(env)).movements, ...novos]); } catch (e: any) { pendencias.push({ ...pendente, motivo: `não fecha no razão: ${e.message}` }); continue; }
+    // o lote entra inteiro ou não entra
+    const gravados = await env.DB.batch<{ id: number }>(novos.map((m, k) => env.DB.prepare(`INSERT INTO movements (data, tipo, ticker, qtd, preco, valor, custos, subtipo, estimado, nota, origem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'automatico') RETURNING id`)
+      .bind(m.data, m.tipo, m.ticker ?? null, m.qtd ?? null, m.preco ?? null, m.valor ?? null, m.custos ?? 0, m.subtipo ?? null, lote.lancamentos[k].estimado ? 1 : 0, m.nota ?? null)));
+    const ids = gravados.flatMap(g => g.results.map(r => r.id));
+    registrar(dec.memoria, lote, ids, movs);
+    await gravarAjuste('extrato', dec.memoria);
+    for (const m of novos) {
+      if (m.ticker) await env.DB.prepare('INSERT OR IGNORE INTO assets (ticker, nome) VALUES (?, ?)').bind(m.ticker, m.ticker).run();
+      await anotarDiario(env.DB, entradaLancamento(agoraLisboa().hora, m, 'automatico')).catch(() => null);
+    }
+    log.unshift({ em: Date.now() + log.length, dia: hoje, texto: lote.texto, ids, movs: lote.movs, inv: lote.inv, assinatura: assinatura(lote), estimado: lote.lancamentos.some(x => x.estimado) });
+    await audit(env, 'lancamento_automatico', { ids, texto: lote.texto });
   }
+  await gravarAjuste('extrato', dec.memoria);
   const recentes = log.filter(x => Date.now() - x.em <= 30 * 864e5).slice(0, 60);
-  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(recentes)).run();
-  const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, automaticos: automaticosVivos(recentes, (await loadAll(env)).movements), conexao: banco.conexao,
-    desfeitos, sobra: dec.sobra ?? 0, movimentos_do_banco: Object.values(movBanco).reduce((s0, a) => s0 + a.length, 0) };
-  await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auditoria', ?)`).bind(JSON.stringify(res)).run();
+  await gravarAjuste('auto_log', recentes);
+  const res = { em: Date.now(), em_dia: pendencias.length === 0, pendencias, aguardando: dec.aguardando, automaticos: automaticosVivos(recentes, (await loadAll(env)).movements), conexao: banco.conexao,
+    desfeitos, sobra: dec.sobra, movimentos_do_banco: movs.length };
+  await gravarAjuste('auditoria', res);
   await audit(env, 'auditoria_banco', { em_dia: res.em_dia, pendencias: pendencias.length, automaticos_hoje: recentes.filter(x => x.dia === hoje).length });
   return res;
 }
@@ -234,6 +238,13 @@ async function desfazerAuto(env: Env, em: number) {
   replay(d.movements.map((x: any) => (lote.ids.includes(x.id) ? { ...x, anulado: 1 } : x)));
   for (const id of [...lote.ids].reverse()) await env.DB.prepare('UPDATE movements SET anulado = 1 WHERE id = ?').bind(id).run();
   lote.desfeito = Date.now();
+  // o movimento do banco volta a ficar por explicar: aparece no Cockpit à espera do Comandante
+  const ext = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'extrato'`).first<{ valor: string }>();
+  if (ext && (lote.movs?.length || lote.inv?.length)) {
+    const mem: Memoria = JSON.parse(ext.valor);
+    mem.vistos = mem.vistos.filter(v => !lote.movs.includes(v.id)); mem.inv = mem.inv.filter(k => !lote.inv.includes(k));
+    await env.DB.prepare(`UPDATE settings SET valor = ? WHERE chave = 'extrato'`).bind(JSON.stringify(mem)).run();
+  }
   await env.DB.prepare(`INSERT OR REPLACE INTO settings (chave, valor) VALUES ('auto_log', ?)`).bind(JSON.stringify(log)).run();
   const a = await env.DB.prepare(`SELECT valor FROM settings WHERE chave = 'auditoria'`).first<{ valor: string }>();
   const aud = a ? JSON.parse(a.valor) : {};

@@ -2,6 +2,13 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.46.0 · 26/12/2026
+- **Escrivão pelo extrato**: cada movimento do banco é lido e lançado como o que é: depósito, rendimento (com o ativo), compra, venda, aplicação, resgate, taxa ou retirada. Nada mais é deduzido da diferença de saldo e nenhum dinheiro vira aporte por omissão.
+- Rendimentos vêm com o ativo informado pelo próprio banco. Créditos de centavos e vários rendimentos no mesmo crédito também são separados.
+- Compras entram com o dinheiro que realmente saiu da conta: ordem menos o troco, com as taxas.
+- O que não é identificado aparece no Cockpit com a pergunta "O que foi?" e a lista de respostas. O que o banco ainda não completou aparece em "Aguardando o banco completar".
+- Um movimento nunca entra duas vezes, mesmo se já foi lançado à mão ou se a conexão com o banco for refeita.
+
 ## 2.45.5 · 26/12/2026
 - Cockpit: um lançamento automático que foi corrigido ou anulado no Livro-razão sai do "Lançado sozinho".
 - Desfazer um aporte ou provento automático impede só que aquele valor volte a entrar sozinho, não os seguintes.

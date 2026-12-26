@@ -416,13 +416,14 @@ function cardAuditoria(s) {
   const listaAuto = autos.length ? `<div class="aud-bloco auto"><div class="aud-tit">Lançado sozinho <span class="faint">· pode desfazer por 30 dias</span></div><ul class="aud-lista">${autos.map(x => `<li><span><b class="aud-dia">${esc(dia(x.dia))}</b>${esc(x.texto)}${x.estimado ? ' <span class="tag">estimado</span>' : ''}</span><button class="btn ghost sm" data-desfazer="${x.em}">Desfazer</button></li>`).join('')}</ul></div>` : '';
   const listaPend = pend.length ? `<div class="aud-bloco"><div class="aud-tit">Espera você</div><ul class="aud-lista">${pend.map((p, i) => {
     const ls = p.lancamentos?.length ? p.lancamentos : p.proposta ? [p.proposta] : [];
-    return `<li><span>${esc(p.texto)}${p.motivo ? `<span class="aud-motivo">${esc(p.motivo)}</span>` : ''}</span>${ls.length ? `<button class="btn sm" data-aud="${i}">Confirmar</button>` : '<a class="btn ghost sm" href="#/registrar">Registrar</a>'}</li>`;
+    return `<li><span>${esc(p.texto)}${p.motivo ? `<span class="aud-motivo">${esc(p.motivo)}</span>` : ''}</span>${p.opcoes?.length ? `<span class="aud-escolha"><select data-aud-op="${i}" aria-label="O que foi este movimento"><option value="">O que foi?</option>${p.opcoes.map((o, k) => `<option value="${k}">${esc(o.rotulo)}</option>`).join('')}</select><button class="btn sm" data-aud="${i}">Confirmar</button></span>` : ls.length ? `<button class="btn sm" data-aud="${i}">Confirmar</button>` : '<a class="btn ghost sm" href="#/registrar">Registrar</a>'}</li>`;
   }).join('')}</ul></div>` : '';
+  const listaEspera = a.aguardando?.length ? `<div class="aud-bloco"><div class="aud-tit">Aguardando o banco completar</div><ul class="aud-lista">${a.aguardando.map(t => `<li><span>${esc(t)}</span></li>`).join('')}</ul></div>` : '';
   const topo = pend.length
     ? `<span class="pill ambar">${pend.length} para você confirmar</span>`
     : `<span class="pill pos">Carteira em dia</span>`;
-  return `<section class="card auditoria${pend.length ? '' : ' ok'}"><div class="aud-topo">${topo}<span class="faint">Escrivão leu o Nubank em ${esc(quando)}${pend.length ? '' : ': tudo bate'}.</span><button class="linkbtn" id="aud-agora">conferir agora</button></div>
-    ${listaPend}${listaAuto}</section>`;
+  return `<section class="card auditoria${pend.length ? '' : ' ok'}"><div class="aud-topo">${topo}<span class="faint">Escrivão leu o Nubank em ${esc(quando)}${pend.length || a.aguardando?.length ? '' : ': tudo bate'}.</span><button class="linkbtn" id="aud-agora">conferir agora</button></div>
+    ${listaPend}${listaEspera}${listaAuto}</section>`;
 }
 function ligarAuditoria() {
   document.getElementById('aud-agora')?.addEventListener('click', async (e) => {
@@ -432,7 +433,9 @@ function ligarAuditoria() {
   });
   document.querySelectorAll('[data-aud]').forEach(b => b.addEventListener('click', async () => {
     const pend = S.auditoria?.pendencias?.[Number(b.dataset.aud)]; if (!pend) return;
-    const ls = pend.lancamentos?.length ? pend.lancamentos : pend.proposta ? [pend.proposta] : [];
+    const op = document.querySelector(`[data-aud-op="${b.dataset.aud}"]`);
+    if (op && !op.value) { toast('Escolha o que foi este movimento.'); op.focus(); return; }
+    const ls = op ? pend.opcoes[Number(op.value)].lancamentos : pend.lancamentos?.length ? pend.lancamentos : pend.proposta ? [pend.proposta] : [];
     b.disabled = true;
     try {
       for (const l of ls) await api('/api/movements', { method: 'POST', body: { ...l, confirmado: true } });

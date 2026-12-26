@@ -69,7 +69,7 @@ export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
       id: inv.id, ticker: ticker(inv), codigo: inv.code ?? null, nome: inv.name ?? null, tipo: inv.type ?? null, subtipo: inv.subtype ?? null,
       quantidade: num(inv.quantity), cotacao: num(inv.value), saldo: num(inv.balance), bruto: num(inv.amount),
       investido: num(inv.amountOriginal), lucro: num(inv.amountProfit), data: dia(inv.date),
-      movimentos: movs.map((m: any) => ({ tipo: m.type ?? null, sentido: m.movementType ?? null, data: dia(m.tradeDate ?? m.date),
+      movimentos: movs.map((m: any) => ({ id: m.id ?? null, tipo: m.type ?? null, sentido: m.movementType ?? null, data: dia(m.tradeDate ?? m.date),
         quantidade: num(m.quantity), preco: num(m.value), valor: num(m.amount), descricao: m.description ?? null, taxas: m.expenses ?? null })),
     };
   }));
