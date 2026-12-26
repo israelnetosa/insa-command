@@ -63,7 +63,8 @@ export async function lerBanco(env: PluggyEnv, f: Fetch = fetch) {
     todas(env, f, `/investments?itemId=${id}`),
   ]);
   const investimentos = await Promise.all(invs.map(async (inv: any) => {
-    const movs = await todas(env, f, `/investments/${encodeURIComponent(inv.id)}/transactions`).catch(() => []);
+    // só os ativos da bolsa: cada CDB seria mais uma chamada e o plano gratuito permite 50 por leitura
+    const movs = !ticker(inv) ? [] : await todas(env, f, `/investments/${encodeURIComponent(inv.id)}/transactions`).catch(() => []);
     return {
       id: inv.id, ticker: ticker(inv), codigo: inv.code ?? null, nome: inv.name ?? null, tipo: inv.type ?? null, subtipo: inv.subtype ?? null,
       quantidade: num(inv.quantity), cotacao: num(inv.value), saldo: num(inv.balance), bruto: num(inv.amount),
