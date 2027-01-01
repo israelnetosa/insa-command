@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.47.0 — QG em 3D de alta qualidade
+- Base secreta refeita: salas de vidro com néon, mesas com monitores ao vivo, telão curvo com os dados da carteira, cofre com laser, antena, biblioteca, racks de servidores e plataforma de comando com holograma da matriz.
+- Agentes humanoides 3D animados (fato escuro, óculos-visor e auricular na cor de cada agente): trabalham na sala, andam até à mesa de comando no turno, entregam o relatório e voltam. M.A.N.U.E.L. como chefe; dois seguranças em ronda.
+- Iluminação com sombras suaves, reflexos e bloom; câmera enquadrada; no telemóvel a base é vista de lado para caber inteira; modo leve em aparelhos fracos.
+
 ## 2.46.1 · 01/01/2027
 - QG 3D: enquadramento inicial mais próximo, o andar preenche o palco.
 
