@@ -2,6 +2,9 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.46.1 · 01/01/2027
+- QG 3D: enquadramento inicial mais próximo, o andar preenche o palco.
+
 ## 2.46.0 · 01/01/2027
 - **QG em 3D**: o quartel-general vira um andar isométrico com setores envidraçados, cada agente na sua sala com a luz da sua cor e o M.A.N.U.E.L. no palco central. Girar, aproximar e centralizar; toque num agente para ver o relatório.
 - Em cada turno, cada setor trabalha e envia o relatório ao palco (pulso de luz). A **esteira do turno** no topo mostra cada etapa: aguardando, trabalhando, entregue, até o veredito.

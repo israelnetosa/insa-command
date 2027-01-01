@@ -234,7 +234,7 @@ export function montarQG3D(host, opts) {
     renderer.setSize(w, h, false); cv.style.width = w + 'px'; cv.style.height = h + 'px';
     const asp = w / h, vis = 9.5;   // meia altura visível
     cam.left = -vis * asp; cam.right = vis * asp; cam.top = vis; cam.bottom = -vis;
-    zoomIdeal = Math.min(1.05, vis * asp / 12.2); if (!cam.userData.z) { cam.zoom = zoomIdeal; cam.userData.z = 1; }
+    zoomIdeal = Math.min(1.25, vis * asp / 10.6); if (!cam.userData.z) { cam.zoom = zoomIdeal; cam.userData.z = 1; }
     cam.updateProjectionMatrix();
   });
   ro.observe(host);
