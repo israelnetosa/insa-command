@@ -1168,3 +1168,33 @@ table.proj td.num { text-align: right; }
 .aud-escolha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .auditoria .aud-lista li .aud-escolha { flex: 0 1 auto; }
 .aud-escolha select { min-width: 170px; max-width: 100%; width: auto; }
+
+/* QG 3D */
+.qg-esc.q3 { border-radius: 14px; overflow: hidden; border: 1px solid var(--borda, var(--line)); background: radial-gradient(ellipse at 50% 30%, #0b1930 0%, #03070f 70%); }
+.q3-palco { position: relative; width: 100%; }
+.q3-cv { display: block; touch-action: none; cursor: grab; }
+.q3-bolhas { position: absolute; inset: 0; pointer-events: none; }
+.q3-bolha { position: absolute; transform: translate(-50%, -100%); max-width: 230px; padding: 6px 10px; border-radius: 10px; font-size: 12.5px; line-height: 1.35; color: #e6f1ff;
+  background: rgba(6,14,26,.92); border: 1px solid var(--cor); box-shadow: 0 0 16px color-mix(in srgb, var(--cor) 35%, transparent); white-space: normal; }
+.q3-ctrl { position: absolute; right: 10px; bottom: 10px; display: flex; gap: 6px; }
+.q3-ctrl button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--borda, var(--line)); background: rgba(6,14,26,.85); color: var(--tx); font-size: 15px; cursor: pointer; }
+.q3-ctrl button:hover { border-color: #48e5ff; }
+.q3-esteira { list-style: none; margin: 10px 0 12px; padding: 6px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin;
+  border: 1px solid var(--borda, var(--line)); border-radius: 12px; background: rgba(6,14,26,.6); }
+.q3-esteira li { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; background: rgba(255,255,255,.02); }
+.q3-esteira li b { display: block; font: 600 13px/1.2 var(--head); color: var(--tx); white-space: nowrap; }
+.q3-esteira li small { display: block; font-size: 11px; color: var(--tx3); white-space: nowrap; }
+.q3-esteira li i { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--tx3); flex: 0 0 auto; display: grid; place-items: center; }
+.q3-esteira li.et-trabalhando i { border-color: var(--cor); border-top-color: transparent; animation: q3gira .8s linear infinite; }
+.q3-esteira li.et-trabalhando { background: color-mix(in srgb, var(--cor) 10%, transparent); }
+.q3-esteira li.et-feito i { border-color: #3fdc7a; background: rgba(63,220,122,.15); }
+.q3-esteira li.et-feito i::after { content: '✓'; font: 700 11px/1 system-ui; color: #3fdc7a; }
+@keyframes q3gira { to { transform: rotate(360deg); } }
+.q3-comando { margin: 12px auto 4px; max-width: 620px; border: 1px solid rgba(72,229,255,.45); border-radius: 14px; padding: 10px 12px; background: rgba(6,14,26,.85);
+  box-shadow: 0 0 24px rgba(72,229,255,.12); }
+.q3-cmd-tit { display: flex; align-items: center; gap: 8px; font: 600 13px var(--head); color: var(--tx2); margin-bottom: 6px; }
+.q3-cmd-tit i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #48e5ff; box-shadow: 0 0 8px #48e5ff; }
+.q3-cmd-linha { display: flex; gap: 8px; }
+.q3-cmd-linha input { flex: 1; min-width: 0; }
+@media (prefers-reduced-motion: reduce) { .q3-esteira li.et-trabalhando i { animation: none; } }
+.qg-esc.q3 { max-width: none; aspect-ratio: auto; }

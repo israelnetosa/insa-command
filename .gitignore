@@ -4,6 +4,7 @@ release/
 .wrangler/
 .dev.vars
 public/app.js
+public/qg3d.js
 # dados reais da carteira: nunca no repositório
 seed/
 test/privado.test.ts

@@ -473,6 +473,8 @@ function mesaQG() {
       <tbody>${eleg.map(linha).join('')}${fora.length ? `<tr><td colspan="9" class="faint" style="text-align:left">Fora dos aportes agora</td></tr>${fora.map(linha).join('')}` : ''}</tbody></table></div></section>`;
 }
 
+const ETAPAS_QG = [['correspondente', 'Leitura do mercado'], ['batedor', 'Radar de preços'], ['intendente', 'Tamanho do aporte'], ['inspetor', 'Conferência'],
+  ['sentinela', 'Travas de risco'], ['escrivao', 'Banco e razão'], ['conselho', 'Conselho'], ['manuel', 'Veredito']];
 async function qg() {
   QG_ESC?.parar(); QG_ESC = null;
   const lamp = { ok: 'verde', atencao: 'ambar', alerta: 'vermelho', off: 'apagado' };
@@ -481,7 +483,10 @@ async function qg() {
   frame('qg', `<div class="eyebrow">${S?.edicao === 'cliente' ? 'INSA Command' : 'INSA Dividend Army'} · Quartel-general</div>
     <h1>O QG em operação.</h1>
     <div class="qg-barra"><span class="qg-turno" id="qg-turno">Preparando o turno…</span><button class="btn ghost sm" id="qg-novo">Novo turno agora</button></div>
+    <ol class="q3-esteira" id="qg-esteira" aria-label="Esteira do turno">${ETAPAS_QG.map(([id, t]) => `<li data-et="${id}" class="et-pendente" style="--cor:${(ag.find(a => a.id === id) || {}).cor || '#48e5ff'}"><i></i><span><b>${t}</b><small>aguardando</small></span></li>`).join('')}</ol>
     <div class="qg-esc" id="qg-esc"></div>
+    <form class="q3-comando" id="qg-cmd"><span class="q3-cmd-tit"><i></i>M.A.N.U.E.L., às suas ordens</span>
+      <div class="q3-cmd-linha"><input name="t" autocomplete="off" placeholder="Diga ou escreva o que você quer hoje. Ex.: o que compro este mês?"><button class="btn" aria-label="Enviar ao Manuel">➜</button></div></form>
     <div class="qg-elenco" id="qg-elenco"></div>
     <section class="card qg-painel" id="qg-painel" hidden></section>
     ${mesaQG()}
@@ -509,10 +514,17 @@ async function qg() {
   let nRel = 0;
   const live = await api('/api/market/live').catch(() => null);
   if (curView() !== 'qg') return;
-  QG_ESC = montarEscritorio(document.getElementById('qg-esc'), {
+  const etapa = (id, estado) => {
+    const li = document.querySelector(`#qg-esteira [data-et="${id}"]`); if (!li) return;
+    li.className = `et-${estado}`; li.querySelector('small').textContent = estado === 'trabalhando' ? 'trabalhando…' : estado === 'feito' ? (id === 'manuel' ? vered() : 'entregue') : 'aguardando';
+  };
+  document.getElementById('qg-cmd').onsubmit = (e) => { e.preventDefault(); const t = e.target.t.value.trim(); if (!t) return; e.target.t.value = ''; perguntarAoManuel(t); };
+  const opcoesQG = {
     S, live, agentes: ag,
     onAgente: abrir,
+    onEtapa: etapa,
     onTurno: (n) => { document.getElementById('qg-turno').textContent = `Turno ${n} · ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })} · agentes trabalhando`;
+      ETAPAS_QG.forEach(([id]) => etapa(id, 'pendente'));
       feed.innerHTML = ''; nRel = 0; document.getElementById('qg-rel-n').textContent = ''; },
     onColeta: async () => {   // o Correspondente busca dados frescos: estado + mercado + razão + banco
       try {
@@ -531,7 +543,14 @@ async function qg() {
       if (atual.id === 'manuel') { pintarVeredito(); const ml = document.querySelector('.mesa-leitura'); if (ml) ml.textContent = leituraPonte(S); }
       if (atual.id === 'manuel') document.getElementById('qg-turno').textContent = document.getElementById('qg-turno').textContent.replace('agentes trabalhando', 'veredito assinado');
     },
-  });
+  };
+  // QG 3D (isométrico) quando o aparelho tem WebGL; senão, o escritório em pixel art
+  const hostEsc = document.getElementById('qg-esc');
+  let q3 = null;
+  try { if (localStorage.getItem('insa.pref.qg3d') !== '0') q3 = await import('/qg3d.js'); } catch { q3 = null; }
+  if (curView() !== 'qg') return;
+  if (q3?.suporta3D?.()) { try { QG_ESC = q3.montarQG3D(hostEsc, opcoesQG); hostEsc.classList.add('q3'); } catch { QG_ESC = null; } }
+  if (!QG_ESC) { hostEsc.classList.remove('q3'); QG_ESC = montarEscritorio(hostEsc, { ...opcoesQG, onEtapa: undefined }); }
   document.getElementById('qg-novo').onclick = () => { if (QG_ESC?.emTurno()) return toast('O turno atual ainda está em andamento.'); QG_ESC?.turno(); };
 }
 

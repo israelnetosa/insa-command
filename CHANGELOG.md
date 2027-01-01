@@ -2,6 +2,11 @@
 
 Registro do que entrou em cada versão do INSA Command, da mais nova para a mais antiga.
 
+## 2.46.0 · 01/01/2027
+- **QG em 3D**: o quartel-general vira um andar isométrico com setores envidraçados, cada agente na sua sala com a luz da sua cor e o M.A.N.U.E.L. no palco central. Girar, aproximar e centralizar; toque num agente para ver o relatório.
+- Em cada turno, cada setor trabalha e envia o relatório ao palco (pulso de luz). A **esteira do turno** no topo mostra cada etapa: aguardando, trabalhando, entregue, até o veredito.
+- Caixa de comando "M.A.N.U.E.L., às suas ordens" no QG. Aparelho sem WebGL continua com o escritório em pixel art.
+
 ## 2.46.0 · 26/12/2026
 - **Escrivão pelo extrato**: cada movimento do banco é lido e lançado como o que é: depósito, rendimento (com o ativo), compra, venda, aplicação, resgate, taxa ou retirada. Nada mais é deduzido da diferença de saldo e nenhum dinheiro vira aporte por omissão.
 - Rendimentos vêm com o ativo informado pelo próprio banco. Créditos de centavos e vários rendimentos no mesmo crédito também são separados.
